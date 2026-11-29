@@ -91,6 +91,10 @@ npm run build:web  # PWA çıktısı -> dist/
 - Limbs B Preacher Curl'de 1. set **12,5 kg × 9** eşiği geçilince uyarı çıkar;
   "3. seti kalıcı ekle" ile plana eklenir.
 - Eski programlar (Push/Pull/Legs, kalça) Ayarlar'da seçilebilir durumda kalır.
+- **Hazır programlar da düzenlenebilir** (Ayarlar → Program → Düzenle): günleri haftanın başka
+  gününe taşı, antrenmanı dinlenmeye çevir / dinlenmeye yeni gün aç; hareket, set sayısı,
+  tek aralık ya da ağır + hafif set (ör. 5-9 / 8-12), RIR ve tempo değiştirilebilir. Aynı
+  kimlikle kaydedildiği için geçmiş kayıtlar bağlı kalır; "Varsayılana döndür" orijinali geri getirir.
 
 ### Hatırlatıcılar ve telefona bildirim
 - Sabah tartı (09:00), antrenman günü (15:00), gainer (12:00), Cuma check-in (20:00),

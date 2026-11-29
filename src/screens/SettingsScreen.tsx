@@ -20,7 +20,7 @@ import {
 import { ChevronLeftIcon } from '../components/icons';
 import { ProgramEditorScreen } from './ProgramEditorScreen';
 import { ReminderSettings } from '../components/ReminderSettings';
-import { allPrograms, isCustomProgram } from '../data/program';
+import { allPrograms, isCustomProgram, isEditedBuiltIn } from '../data/program';
 import { todayKey } from '../logic/date';
 import { ACTIVITIES, GOALS, SEXES, activityOf, computeTargets, goalOf } from '../logic/energy';
 import { latestAverage } from '../logic/weight';
@@ -122,10 +122,12 @@ export const SettingsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
       {Object.values(allPrograms()).map((program) => {
         const active = state.programId === program.id;
         const own = isCustomProgram(program.id);
+        const edited = isEditedBuiltIn(program.id);
         return (
           <Card key={program.id} tone={active ? 'accent' : undefined}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Text style={[font.h3, { flex: 1 }]}>{program.name}</Text>
+              {edited ? <Badge label="DÜZENLENDİ" color={colors.ink} /> : null}
               {active ? <Badge label="AKTİF" /> : null}
             </Row>
             <Text style={font.small}>{program.description}</Text>
@@ -149,24 +151,32 @@ export const SettingsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                   }}
                 />
               ) : null}
-              {own ? (
-                <>
-                  <Button
-                    title="Düzenle"
-                    variant="ghost"
-                    style={{ flex: 1 }}
-                    onPress={() => setEditing({ id: program.id })}
-                  />
-                  <Button
-                    title="Sil"
-                    variant="ghost"
-                    style={{ flex: 1 }}
-                    onPress={() => {
-                      state.deleteCustomProgram(program.id);
-                      setStatus({ kind: 'ok', text: `${program.name} silindi.` });
-                    }}
-                  />
-                </>
+              <Button
+                title="Düzenle"
+                variant="ghost"
+                style={{ flex: 1 }}
+                onPress={() => setEditing({ id: program.id })}
+              />
+              {edited ? (
+                <Button
+                  title="Varsayılana döndür"
+                  variant="ghost"
+                  style={{ flex: 1 }}
+                  onPress={() => {
+                    state.deleteCustomProgram(program.id);
+                    setStatus({ kind: 'ok', text: `${program.name} varsayılan hâline döndü.` });
+                  }}
+                />
+              ) : own ? (
+                <Button
+                  title="Sil"
+                  variant="ghost"
+                  style={{ flex: 1 }}
+                  onPress={() => {
+                    state.deleteCustomProgram(program.id);
+                    setStatus({ kind: 'ok', text: `${program.name} silindi.` });
+                  }}
+                />
               ) : null}
             </Row>
           </Card>
