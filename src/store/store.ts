@@ -8,6 +8,7 @@ import {
   dayForDate,
   extraSetKey,
   getProgram,
+  isBuiltIn,
   plannedSetCount,
   syncCustomContent,
   syncExtraSets,
@@ -278,6 +279,8 @@ export const useStore = create<Store>()(
           const customPrograms = { ...s.customPrograms };
           delete customPrograms[id];
           syncCustomContent(customPrograms, s.customExercises);
+          // Hazır programın düzenlenmiş sürümü silinince orijinali geri gelir; program değişmez.
+          if (isBuiltIn(id)) return { customPrograms };
           const active = s.programId === id;
           return {
             customPrograms,

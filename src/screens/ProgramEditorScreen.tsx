@@ -14,7 +14,7 @@ import {
   Section,
   Tag,
 } from '../components/ui';
-import { GROUP_NAMES, allExercises } from '../data/program';
+import { GROUP_NAMES, WEEKDAY_SHORT, allExercises, allPrograms, isBuiltIn, rangeLabel } from '../data/program';
 import { useStore } from '../store/store';
 import { colors, font, fonts, rules, spacing } from '../theme';
 import { Exercise, MuscleGroup, PlannedExercise, Program, TrainingDay } from '../types';
@@ -25,23 +25,41 @@ type Draft = {
   id: string;
   name: string;
   days: TrainingDay[];
+  /** Haftanın günlerine bağlı program: days Pazartesi'den Pazar'a 7 gün. */
+  scheduled: boolean;
+  tempo?: string;
 };
 
 const emptyDraft = (): Draft => ({
   id: `own_${uid()}`,
   name: '',
   days: [],
+  scheduled: false,
 });
 
-const draftFrom = (program: Program): Draft => ({
-  id: program.id,
-  name: program.name,
-  days: program.cycle.map((dayId, i) => ({
-    ...program.days[dayId],
-    // Aynı gün döngüde birden çok kez geçebilir; kopyalarına ayrı kimlik ver.
-    id: program.cycle.indexOf(dayId) === i ? program.days[dayId].id : `${dayId}_${i}`,
-  })),
-});
+/** Haftalık programda i. satırın Date.getDay() karşılığı (0 = Pazartesi satırı). */
+const weekdayOfRow = (i: number) => (i + 1) % 7;
+
+const restDay = (): TrainingDay => ({ id: `rest_${uid()}`, name: 'Dinlenme', kind: 'rest', exercises: [] });
+
+const draftFrom = (program: Program): Draft => {
+  const ids = program.schedule ? [1, 2, 3, 4, 5, 6, 0].map((wd) => program.schedule![wd]) : program.cycle;
+  return {
+    id: program.id,
+    name: program.name,
+    scheduled: Boolean(program.schedule),
+    tempo: program.tempo,
+    days: ids.map((dayId, i) => {
+      const day = program.days[dayId] ?? { id: dayId, name: 'Dinlenme', kind: 'rest' as const, exercises: [] };
+      return {
+        ...day,
+        exercises: day.exercises.map((e) => ({ ...e })),
+        // Aynı gün (ör. dinlenme) birden çok kez geçebilir; kopyalarına ayrı kimlik ver.
+        id: ids.indexOf(dayId) === i ? day.id : `${dayId}_${i}`,
+      };
+    }),
+  };
+};
 
 const toProgram = (draft: Draft): Program => {
   const days: Record<string, TrainingDay> = {};
@@ -49,12 +67,27 @@ const toProgram = (draft: Draft): Program => {
     days[d.id] = d;
   });
   const workouts = draft.days.filter((d) => d.kind === 'workout').length;
-  return {
+  const base = {
     id: draft.id,
     name: draft.name.trim() || 'Adsız program',
-    description: `${workouts} antrenman günü · ${draft.days.length} günlük döngü`,
     days,
     cycle: draft.days.map((d) => d.id),
+    ...(draft.tempo ? { tempo: draft.tempo } : {}),
+  };
+  if (!draft.scheduled)
+    return { ...base, description: `${workouts} antrenman günü · ${draft.days.length} günlük döngü` };
+  const schedule: string[] = Array(7).fill('rest');
+  draft.days.forEach((d, i) => {
+    schedule[weekdayOfRow(i)] = d.id;
+  });
+  const description = draft.days
+    .map((d, i) => (d.kind === 'workout' ? `${WEEKDAY_SHORT[weekdayOfRow(i)]} ${d.name}` : null))
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    ...base,
+    schedule,
+    description: draft.tempo ? `${description} · tempo ${draft.tempo}` : description,
   };
 };
 
@@ -70,9 +103,11 @@ export const ProgramEditorScreen = ({
   const setProgram = useStore((s) => s.setProgram);
 
   const [draft, setDraft] = useState<Draft>(() => {
-    const existing = programId ? customPrograms[programId] : null;
+    // Hazır programlar da düzenlenebilir: aynı kimlikle kaydedilir, geçmiş kayıtlar bağlı kalır.
+    const existing = programId ? customPrograms[programId] ?? allPrograms()[programId] : null;
     return existing ? draftFrom(existing) : emptyDraft();
   });
+  const builtIn = programId ? isBuiltIn(programId) : false;
   const [dayIndex, setDayIndex] = useState<number | null>(null);
   const [error, setError] = useState('');
 
@@ -92,7 +127,27 @@ export const ProgramEditorScreen = ({
     });
 
   const removeDay = (index: number) =>
-    setDraft((d) => ({ ...d, days: d.days.filter((_, i) => i !== index) }));
+    setDraft((d) =>
+      d.scheduled
+        ? // Haftalık programda gün silinmez, dinlenmeye çevrilir (hafta 7 gün kalır).
+          { ...d, days: d.days.map((day, i) => (i === index ? restDay() : day)) }
+        : { ...d, days: d.days.filter((_, i) => i !== index) }
+    );
+
+  const makeWorkout = (index: number) =>
+    setDraft((d) => ({
+      ...d,
+      days: d.days.map((day, i) =>
+        i === index
+          ? {
+              id: `${d.id}_d${uid()}`,
+              name: `Yeni gün`,
+              kind: 'workout',
+              exercises: [],
+            }
+          : day
+      ),
+    }));
 
   const addDay = (kind: 'workout' | 'rest') =>
     setDraft((d) => ({
@@ -135,12 +190,28 @@ export const ProgramEditorScreen = ({
           onChangeText={(v) => setDraft((d) => ({ ...d, name: v }))}
           placeholder="Örn. Üst / Alt bölünmesi"
         />
+        {draft.tempo !== undefined || draft.scheduled ? (
+          <Field
+            label="Tempo (tüm hareketler)"
+            value={draft.tempo ?? ''}
+            onChangeText={(v) => setDraft((d) => ({ ...d, tempo: v.trim() ? v : undefined }))}
+            placeholder="Örn. 3-1-0-1"
+          />
+        ) : null}
+        {builtIn ? (
+          <Text style={font.tiny}>
+            Hazır programı düzenliyorsun. Kaydedince bu sürüm kullanılır; geçmiş kayıtların ve "geçen sefer"
+            değerlerin bağlı kalır. Ayarlar'dan "Varsayılana döndür" ile eski hâline getirebilirsin.
+          </Text>
+        ) : null}
       </Section>
 
       <Section>
-        <Label>Döngü · {draft.days.length} gün</Label>
+        <Label>{draft.scheduled ? 'Hafta · Pazartesi → Pazar' : `Döngü · ${draft.days.length} gün`}</Label>
         <Text style={font.small}>
-          Günler burada yazdığın sırayla ilerler. Dinlenme günlerini de araya ekle.
+          {draft.scheduled
+            ? 'Her satır haftanın bir günü. ↑↓ ile günü başka bir güne taşı; çöp kutusu antrenmanı dinlenmeye çevirir, dinlenme gününde + ile yeni antrenman günü açarsın. Güne dokunarak hareketleri düzenle.'
+            : 'Günler burada yazdığın sırayla ilerler. Dinlenme günlerini de araya ekle.'}
         </Text>
 
         {draft.days.length === 0 ? (
@@ -148,7 +219,7 @@ export const ProgramEditorScreen = ({
         ) : (
           draft.days.map((day, i) => (
             <View key={day.id} style={styles.dayRow}>
-              <Text style={styles.dayNo}>{i + 1}</Text>
+              <Text style={styles.dayNo}>{draft.scheduled ? WEEKDAY_SHORT[weekdayOfRow(i)] : i + 1}</Text>
               <Pressable
                 style={{ flex: 1 }}
                 onPress={() => (day.kind === 'workout' ? setDayIndex(i) : undefined)}
@@ -160,23 +231,37 @@ export const ProgramEditorScreen = ({
                     : `${day.exercises.length} hareket · ${day.exercises.reduce((s, e) => s + e.sets, 0)} set`}
                 </Text>
               </Pressable>
+              {draft.scheduled && day.kind === 'rest' ? (
+                <Pressable
+                  style={styles.iconBtn}
+                  onPress={() => makeWorkout(i)}
+                  hitSlop={6}
+                  accessibilityLabel="Antrenman günü yap"
+                >
+                  <Text style={styles.iconText}>+</Text>
+                </Pressable>
+              ) : null}
               <Pressable style={styles.iconBtn} onPress={() => move(i, -1)} hitSlop={6}>
                 <Text style={styles.iconText}>↑</Text>
               </Pressable>
               <Pressable style={styles.iconBtn} onPress={() => move(i, 1)} hitSlop={6}>
                 <Text style={styles.iconText}>↓</Text>
               </Pressable>
-              <Pressable style={styles.iconBtn} onPress={() => removeDay(i)} hitSlop={6}>
-                <TrashIcon size={15} color={colors.ink} />
-              </Pressable>
+              {draft.scheduled && day.kind === 'rest' ? null : (
+                <Pressable style={styles.iconBtn} onPress={() => removeDay(i)} hitSlop={6}>
+                  <TrashIcon size={15} color={colors.ink} />
+                </Pressable>
+              )}
             </View>
           ))
         )}
 
-        <Row gap={spacing.sm}>
-          <Button title="+ Antrenman günü" variant="ghost" onPress={() => addDay('workout')} style={{ flex: 1 }} />
-          <Button title="+ Dinlenme" variant="ghost" onPress={() => addDay('rest')} style={{ flex: 1 }} />
-        </Row>
+        {draft.scheduled ? null : (
+          <Row gap={spacing.sm}>
+            <Button title="+ Antrenman günü" variant="ghost" onPress={() => addDay('workout')} style={{ flex: 1 }} />
+            <Button title="+ Dinlenme" variant="ghost" onPress={() => addDay('rest')} style={{ flex: 1 }} />
+          </Row>
+        )}
       </Section>
 
       {error ? (
@@ -185,7 +270,7 @@ export const ProgramEditorScreen = ({
 
       <Section>
         <Button
-          title="Kaydet ve bu programa geç"
+          title={builtIn ? 'Değişiklikleri kaydet' : 'Kaydet ve bu programa geç'}
           onPress={() => {
             if (!draft.name.trim()) {
               setError('Programa bir ad ver.');
@@ -201,7 +286,8 @@ export const ProgramEditorScreen = ({
             }
             const program = toProgram(draft);
             saveCustomProgram(program);
-            setProgram(program.id);
+            // Zaten aktif programı düzenliyorsan yeniden seçme: devam eden antrenman silinmesin.
+            if (useStore.getState().programId !== program.id) setProgram(program.id);
             onClose();
           }}
         />
@@ -276,8 +362,8 @@ const DayEditor = ({
                   <Pressable style={{ flex: 1 }} onPress={() => setOpenIndex(open ? null : i)}>
                     <Text style={font.bodyStrong}>{meta?.name ?? ex.exerciseId}</Text>
                     <Text style={font.tiny}>
-                      {GROUP_NAMES[meta?.group ?? 'sirt']} · {ex.sets}×
-                      {ex.repMin === ex.repMax ? ex.repMin : `${ex.repMin}-${ex.repMax}`}
+                      {GROUP_NAMES[meta?.group ?? 'sirt']} · {ex.sets}×{rangeLabel(ex)}
+                      {ex.rir ? ` · RIR ${ex.rir}` : ''}
                     </Text>
                   </Pressable>
                   <Pressable style={styles.iconBtn} onPress={() => move(i, -1)} hitSlop={6}>
@@ -307,6 +393,8 @@ const DayEditor = ({
                       decimals={0}
                       compact
                     />
+                    <RangeEditor ex={ex} onChange={(patch) => patchExercise(i, patch)} />
+                    {ex.ranges && ex.ranges.length > 1 ? null : (
                     <Row gap={spacing.sm}>
                       <View style={{ flex: 1, gap: 5 }}>
                         <Label>En az tekrar</Label>
@@ -314,7 +402,7 @@ const DayEditor = ({
                           value={ex.repMin}
                           onChange={(v) => {
                             const min = Math.max(1, Math.round(v));
-                            patchExercise(i, { repMin: min, repMax: Math.max(min, ex.repMax) });
+                            patchExercise(i, { repMin: min, repMax: Math.max(min, ex.repMax), ranges: undefined });
                           }}
                           step={1}
                           min={1}
@@ -329,7 +417,7 @@ const DayEditor = ({
                           value={ex.repMax}
                           onChange={(v) => {
                             const max = Math.max(1, Math.round(v));
-                            patchExercise(i, { repMax: max, repMin: Math.min(ex.repMin, max) });
+                            patchExercise(i, { repMax: max, repMin: Math.min(ex.repMin, max), ranges: undefined });
                           }}
                           step={1}
                           min={1}
@@ -339,6 +427,13 @@ const DayEditor = ({
                         />
                       </View>
                     </Row>
+                    )}
+                    <Field
+                      label="RIR hedefi (isteğe bağlı)"
+                      value={ex.rir ?? ''}
+                      onChangeText={(v) => patchExercise(i, { rir: v.trim() ? v : undefined })}
+                      placeholder="Örn. 0-1"
+                    />
                   </View>
                 ) : null}
               </View>
@@ -391,6 +486,89 @@ const GROUPS: MuscleGroup[] = [
   'trapez',
   'karin',
 ];
+
+/** Ağır + hafif set düzeni ("5-9 / 8-12"): 1. set ve sonraki setler için ayrı aralık. */
+const RangeEditor = ({
+  ex,
+  onChange,
+}: {
+  ex: PlannedExercise;
+  onChange: (patch: Partial<PlannedExercise>) => void;
+}) => {
+  const split = Boolean(ex.ranges && ex.ranges.length > 1);
+  const ranges: [number, number][] = split ? ex.ranges! : [[ex.repMin, ex.repMax], [ex.repMin, ex.repMax]];
+  const set = (index: 0 | 1, which: 0 | 1, value: number) => {
+    const next = ranges.map((r) => [...r] as [number, number]);
+    next[index][which] = Math.max(1, Math.round(value));
+    if (which === 0) next[index][1] = Math.max(next[index][0], next[index][1]);
+    else next[index][0] = Math.min(next[index][0], next[index][1]);
+    onChange({
+      ranges: next,
+      repMin: Math.min(next[0][0], next[1][0]),
+      repMax: Math.max(next[0][1], next[1][1]),
+    });
+  };
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <Row gap={spacing.sm} style={{ flexWrap: 'wrap' }}>
+        <Chip
+          label="Tek aralık"
+          active={!split}
+          onPress={() => onChange({ ranges: undefined, repMin: ex.repMin, repMax: ex.repMax })}
+        />
+        <Chip
+          label="Ağır + hafif set"
+          active={split}
+          onPress={() =>
+            split
+              ? undefined
+              : onChange({
+                  ranges: [
+                    [5, 9],
+                    [8, 12],
+                  ],
+                  repMin: 5,
+                  repMax: 12,
+                })
+          }
+        />
+      </Row>
+      {split
+        ? ([0, 1] as const).map((idx) => (
+            <View key={idx} style={{ gap: 5 }}>
+              <Label>{idx === 0 ? '1. set (ağır)' : 'Sonraki setler (~%15-20 hafif)'}</Label>
+              <Row gap={spacing.sm}>
+                <View style={{ flex: 1 }}>
+                  <NumberStepper
+                    value={ranges[idx][0]}
+                    onChange={(v) => set(idx, 0, v)}
+                    step={1}
+                    min={1}
+                    max={50}
+                    decimals={0}
+                    suffix="en az"
+                    compact
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <NumberStepper
+                    value={ranges[idx][1]}
+                    onChange={(v) => set(idx, 1, v)}
+                    step={1}
+                    min={1}
+                    max={50}
+                    decimals={0}
+                    suffix="en çok"
+                    compact
+                  />
+                </View>
+              </Row>
+            </View>
+          ))
+        : null}
+    </View>
+  );
+};
 
 const ExercisePicker = ({
   exclude,

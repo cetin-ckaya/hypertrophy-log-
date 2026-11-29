@@ -420,8 +420,18 @@ export const dayById = (dayId: string): TrainingDay | undefined => {
   for (const program of Object.values(allPrograms())) {
     if (program.days[dayId]) return program.days[dayId];
   }
+  // Düzenlenmiş hazır programdan çıkarılan günler: geçmiş kayıtlar adını yine bulsun.
+  for (const program of Object.values(PROGRAMS)) {
+    if (program.days[dayId]) return program.days[dayId];
+  }
   return undefined;
 };
+
+/** Hazır programın düzenlenmiş (kullanıcı) sürümü mü? */
+export const isEditedBuiltIn = (id: string): boolean => Boolean(PROGRAMS[id] && customPrograms[id]);
+
+/** Hazır programın orijinali (düzenlenmişse de). */
+export const isBuiltIn = (id: string): boolean => Boolean(PROGRAMS[id]);
 
 export const cycleDayOf = (programId: string, index: number): TrainingDay => {
   const program = getProgram(programId);
