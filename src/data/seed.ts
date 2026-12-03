@@ -1,4 +1,4 @@
-import { SessionExercise, WorkoutSession } from '../types';
+import { BodyMeasurement, SessionExercise, WorkoutSession } from '../types';
 import { PROGRAMS } from './program';
 
 /**
@@ -112,3 +112,16 @@ export const SEED_WEIGHTS: Record<string, number> = {
 export const SEED_ARM: Record<string, number> = {
   '2026-10-18': 36.2,
 };
+
+/** Yeni ölçüm düzeninin (Cuma sabahı, aynı kol, göbek hizası) ilk kaydı. */
+export const SEED_MEASUREMENTS: Record<string, BodyMeasurement> = {
+  '2026-11-28': { arm: 35.0, waist: 80 },
+};
+
+/**
+ * Bu tarihten önceki kol ölçümleri farklı koşullarda alındı: silinmez,
+ * grafikte soluk gösterilir, ortalama ve karşılaştırmalara katılmaz.
+ */
+export const ARM_LEGACY_BEFORE = '2026-11-28';
+
+export const isLegacyArm = (date: string) => date < ARM_LEGACY_BEFORE;

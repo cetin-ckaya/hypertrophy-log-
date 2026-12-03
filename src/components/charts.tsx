@@ -28,7 +28,11 @@ const niceTicks = (min: number, max: number, count = 3): number[] => {
   const step = (norm >= 5 ? 10 : norm >= 2 ? 5 : norm >= 1 ? 2 : 1) * mag;
   const start = Math.floor(min / step) * step;
   const ticks: number[] = [];
-  for (let v = start; v <= max + step * 0.5; v += step) ticks.push(Number(v.toFixed(6)));
+  // Son çizgi en büyük değerin üstünde ya da üzerinde olsun (değer eksenden taşmasın).
+  for (let v = start; ticks.length < 50; v += step) {
+    ticks.push(Number(v.toFixed(6)));
+    if (v >= max - step * 1e-6) break;
+  }
   return ticks;
 };
 

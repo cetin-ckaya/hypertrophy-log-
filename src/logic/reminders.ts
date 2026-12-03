@@ -1,16 +1,15 @@
 import { WEEKDAY_NAMES, dayForDate, getProgram } from '../data/program';
-import { DayLog, ReminderKey, Reminders, WorkoutSession } from '../types';
+import { BodyMeasurement, DayLog, ReminderKey, Reminders, WorkoutSession } from '../types';
 import { fromKey } from './date';
 
 export const REMINDER_META: Record<ReminderKey, { title: string; when: string }> = {
-  weigh: { title: 'Sabah tartı', when: 'Her gün' },
+  weigh: { title: 'Sabah tartı', when: 'Her gün · Cuma: + kol ve bel ölçümü' },
   workout: { title: 'Antrenman günü', when: 'Antrenman günleri' },
   checkin: { title: 'Haftalık check-in', when: 'Her Cuma' },
-  measure: { title: 'Aylık kol ölçümü', when: 'Ayın son Cuması' },
   gainer: { title: 'Gainer', when: 'Her gün' },
 };
 
-export const REMINDER_ORDER: ReminderKey[] = ['weigh', 'workout', 'gainer', 'checkin', 'measure'];
+export const REMINDER_ORDER: ReminderKey[] = ['weigh', 'workout', 'gainer', 'checkin'];
 
 /** Ayın son Cuma günü mü? (bir hafta sonrası başka aya düşüyorsa) */
 export const isLastFridayOfMonth = (dateKey: string): boolean => {
@@ -43,7 +42,7 @@ type Input = {
   sessions: WorkoutSession[];
   activeDayId: string | null;
   weights: Record<string, number>;
-  armMeasurements: Record<string, number>;
+  measurements: Record<string, BodyMeasurement>;
   todayLog: DayLog;
   dismissed: Record<string, string>;
 };
@@ -58,8 +57,23 @@ export const dueReminders = (input: Input, today: string, now: Date): DueReminde
     return r?.enabled && nowMin >= minutesOf(r.time) && input.dismissed[key] !== today;
   };
 
-  if (ready('weigh') && input.weights[today] === undefined)
-    out.push({ key: 'weigh', title: 'Sabah tartı', body: 'Aç karnına, tuvaletten sonra tartıl.' });
+  if (ready('weigh')) {
+    const needWeight = input.weights[today] === undefined;
+    // Cuma: tartıyla birlikte kol ve bel ölçümü. O gün ölçüm girildiyse ölçüm kısmı hatırlatılmaz.
+    const m = input.measurements[today];
+    const needMeasure = weekday === 5 && (m?.arm === undefined || m?.waist === undefined);
+    if (needWeight || needMeasure)
+      out.push({
+        key: 'weigh',
+        title: needWeight ? 'Sabah tartı' : 'Haftalık ölçüm',
+        body:
+          needWeight && needMeasure
+            ? 'Tartıl, kol ve bel ölçünü gir.'
+            : needWeight
+              ? 'Aç karnına, tuvaletten sonra tartıl.'
+              : 'Kol ve bel ölçünü gir.',
+      });
+  }
 
   if (ready('workout')) {
     const day = dayForDate(input.programId, input.cycleIndex, today);
@@ -69,20 +83,13 @@ export const dueReminders = (input: Input, today: string, now: Date): DueReminde
   }
 
   if (ready('gainer') && gainerEaten(input.todayLog) === false)
-    out.push({ key: 'gainer', title: 'Gainer', body: "Günlük gainer'ını içtin mi?" });
+    out.push({ key: 'gainer', title: 'Gainer', body: 'Gainer + D3K2 (1 puf).' });
 
   if (ready('checkin') && weekday === 5)
     out.push({
       key: 'checkin',
       title: 'Haftalık check-in',
       body: 'Check-in zamanı: haftalık özeti kopyala ve koçuna gönder.',
-    });
-
-  if (ready('measure') && isLastFridayOfMonth(today) && input.armMeasurements[today] === undefined)
-    out.push({
-      key: 'measure',
-      title: 'Kol ölçüm günü',
-      body: 'Sabah, aç karnına, pompasız, kasılı, en kalın nokta.',
     });
 
   return out;

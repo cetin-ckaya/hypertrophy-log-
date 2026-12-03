@@ -1,4 +1,4 @@
-import { exerciseById, setRange } from '../data/program';
+import { exerciseById, isTimed, setRange } from '../data/program';
 import { SessionExercise, SetLog, Settings, WorkoutSession } from '../types';
 import { fromKey, toKey } from './date';
 
@@ -41,11 +41,13 @@ export const formatSets = (sets: SetLog[]): string =>
     .join(', ');
 
 /** Kısa biçim: "12,5×9 · 7,5×12" (atlanan setler "atlandı"). */
-export const formatSetsShort = (sets: SetLog[]): string =>
-  sets
+export const formatSetsShort = (sets: SetLog[], exerciseId?: string): string => {
+  const timed = exerciseId ? isTimed(exerciseId) : false;
+  return sets
     .filter((s) => isLogged(s) || isSkipped(s))
-    .map((s) => (isSkipped(s) ? 'atlandı' : `${trimNum(s.weight)}×${s.reps}`))
+    .map((s) => (isSkipped(s) ? 'atlandı' : timed ? `${s.reps} sn` : `${trimNum(s.weight)}×${s.reps}`))
     .join(' · ');
+};
 
 export const trimNum = (n: number): string =>
   (Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)))).replace('.', ',');
@@ -143,6 +145,33 @@ export const buildSuggestion = (
   const sets = loggedSets(last.exercise);
   const weight = topWeight(last.exercise.sets);
 
+  // Süreli hareket (Dead Hang): süre SetLog.reps'te saniye olarak tutulur.
+  if (isTimed(exerciseId)) {
+    const prevSets = history[1] ? loggedSets(history[1].exercise) : [];
+    const firstNow = sets[0]?.reps ?? 0;
+    const firstPrev = prevSets[0]?.reps ?? 0;
+    if (sets.length > 0 && sets.every((s) => s.reps >= repMax))
+      return {
+        kind: 'increase',
+        targetWeight: 0,
+        progressed: firstPrev > 0 && firstNow > firstPrev,
+        text: `Tüm setlerde ${repMax} sn'ye ulaştın → hedefe ulaştın, süreyi koru.`,
+      };
+    if (firstPrev > 0 && firstNow > firstPrev)
+      return {
+        kind: 'rep_progress',
+        targetWeight: 0,
+        progressed: true,
+        text: `Süre ✓ — 1. sette +${firstNow - firstPrev} sn. Hedef ${repMax} sn.`,
+      };
+    return {
+      kind: 'hold',
+      targetWeight: 0,
+      progressed: false,
+      text: `Hedef ${repMax} sn.`,
+    };
+  }
+
   const previous = history[1] ?? null;
   const overload = previous ? didOverload(last.exercise, previous.exercise) : null;
 
@@ -222,6 +251,8 @@ export type PersonalRecord = {
   maxWeightDate: string;
   bestE1RM: number;
   bestE1RMDate: string;
+  /** Süreli harekette (Dead Hang) en uzun süre (sn); diğerlerinde undefined. */
+  bestSeconds?: number;
 };
 
 export const personalRecords = (sessions: WorkoutSession[]): PersonalRecord[] => {
@@ -243,6 +274,14 @@ export const personalRecords = (sessions: WorkoutSession[]): PersonalRecord[] =>
             bestE1RM: 0,
             bestE1RMDate: session.date,
           };
+        if (isTimed(ex.exerciseId)) {
+          if (set.reps > (current.bestSeconds ?? 0)) {
+            current.bestSeconds = set.reps;
+            current.bestE1RMDate = session.date;
+          }
+          map.set(ex.exerciseId, current);
+          return;
+        }
         if (set.weight > current.maxWeight) {
           current.maxWeight = set.weight;
           current.maxWeightReps = set.reps;

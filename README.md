@@ -97,8 +97,8 @@ npm run build:web  # PWA çıktısı -> dist/
   kimlikle kaydedildiği için geçmiş kayıtlar bağlı kalır; "Varsayılana döndür" orijinali geri getirir.
 
 ### Hatırlatıcılar ve telefona bildirim
-- Sabah tartı (09:00), antrenman günü (15:00), gainer (12:00), Cuma check-in (20:00),
-  ayın son Cuması kol ölçümü (09:00). Saatler ve açma/kapama Ayarlar → Hatırlatıcılar'da.
+- Sabah tartı (09:00; Cuma: "Tartıl, kol ve bel ölçünü gir."), antrenman günü (15:00),
+  gainer + D3K2 (12:00), Cuma check-in (20:00). Saatler ve açma/kapama Ayarlar → Hatırlatıcılar'da.
 - Vakti gelen hatırlatıcılar "Bugün" ekranının üstünde kart olarak çıkar. Tartı ve gainer
   kartları o gün kilo girildiyse / gainer "yedim" işaretlendiyse çıkmaz.
 - **Telefona bildirim:** `.github/workflows/reminders.yml` 15 dakikada bir çalışır ve
@@ -112,11 +112,15 @@ npm run build:web  # PWA çıktısı -> dist/
   telefondaki veriyi göremediği için bildirimlerde "kilo/gainer girildiyse gönderme"
   koşulu uygulanmaz (yalnızca kartlarda uygulanır).
 
-### Haftalık check-in ve kol ölçüsü
+### Haftalık check-in ve vücut ölçümleri
 - İstatistik → "Haftalık özeti kopyala": Pazartesi–Cuma haftasının kilo, antrenman
   (geçen haftayla, 1. setin Epley 1RM'ine göre %1 eşikli ↑ / = / ↓), uyarı ve kol
   ölçüsü özetini düz metin olarak panoya kopyalar. Önceki haftalar da seçilebilir.
-- Kol ölçüsü: tarih + cm girişi ve grafik (başlangıç: 18 Eki 2026 – 36,2 cm).
+- Vücut ölçümleri (İstatistik): kol ve bel haftalık, göğüs aylık ve isteğe bağlı; tarih + cm.
+  Kol ve bel grafiğinde ölçüm noktaları + 4 haftalık hareketli ortalama. 28 Kas 2026 öncesi kol
+  ölçümleri farklı koşullarda alındığı için soluk gösterilir, ortalama ve karşılaştırmaya girmez.
+  Check-in'de ÖLÇÜMLER bölümü: bu hafta, geçen hafta, fark ve 4 haftalık ortalama.
+- Dead Hang (Limbs A ve B'nin sonunda, 2 set) süreyle (sn) girilir; ilerleme 1. setin süresine göre.
 
 ### Beslenme
 - Günde 3 ana öğün + 1 ara öğün, gramajları ile listelenir; öğünü yediğinde işaretlersin.

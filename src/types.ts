@@ -9,7 +9,15 @@ export type Exercise = {
   name: string;
   group: MuscleGroup;
   type: ExerciseType;
+  /**
+   * 'time': kg/tekrar yerine süre (saniye) girilir (ör. Dead Hang).
+   * Süre SetLog.reps alanında saniye olarak tutulur, ağırlık 0'dır.
+   */
+  metric?: 'time';
 };
+
+/** Haftalık vücut ölçümü (cm). Göğüs isteğe bağlı, aylık. */
+export type BodyMeasurement = { arm?: number; waist?: number; chest?: number };
 
 export type PlannedExercise = {
   exerciseId: string;
@@ -25,6 +33,8 @@ export type PlannedExercise = {
   ranges?: [number, number][];
   /** Hedef RIR (tükenişe kalan tekrar), örn. "0-1". */
   rir?: string;
+  /** Hareketin altında gösterilen ek not. */
+  note?: string;
 };
 
 export type DayKind = 'workout' | 'rest';
@@ -142,7 +152,7 @@ export type Settings = {
   reminders: Reminders;
 };
 
-export type ReminderKey = 'weigh' | 'workout' | 'checkin' | 'measure' | 'gainer';
+export type ReminderKey = 'weigh' | 'workout' | 'checkin' | 'gainer';
 
 export type ReminderSetting = { enabled: boolean; time: string /* "HH:MM" */ };
 

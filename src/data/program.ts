@@ -84,6 +84,8 @@ export const EXERCISES: Record<string, Exercise> = Object.fromEntries(
     ex('lengthened_db_curl', 'Lengthened Dumbbell Curl', 'biceps', 'isolation'),
     ex('single_arm_triceps_pushdown', 'Single Arm Tricep Pushdown', 'triceps', 'isolation'),
     ex('squat', 'Squat', 'bacak', 'compound'),
+    // Süreyle ölçülür (saniye).
+    { id: 'dead_hang', name: 'Dead Hang', group: 'onkol', type: 'isolation', metric: 'time' } as Exercise,
   ].map((e) => [e.id, e])
 );
 
@@ -283,6 +285,18 @@ const r = (
 
 const HEAVY = '5-9 / 8-12';
 
+export const DEAD_HANG_NOTE = 'Omuzlar kulaklara gömülmesin, hedef 30-60 sn.';
+
+/** Dead Hang (barfikste asılı kalma): süre girişi, hedef 30-60 sn. */
+export const deadHang = (): PlannedExercise => ({
+  exerciseId: 'dead_hang',
+  sets: 2,
+  repMin: 30,
+  repMax: 60,
+  section: 'Tutuş / omuz',
+  note: DEAD_HANG_NOTE,
+});
+
 /**
  * Torso / Limbs — haftanın sabit günlerine bağlı 4 günlük program.
  * Biceps ve torso günlerindeki sırt hareketleri RIR 1-2, diğer her şey RIR 0-1.
@@ -307,6 +321,7 @@ const TORSO_LIMBS_DAYS: Record<string, TrainingDay> = {
     r('lying_leg_curl', 1, '6-10', '0-1', 'Hamstring'),
     r('leg_extension', 1, '6-10', '0-1', 'Quadriceps'),
     r('smith_calf_raise', 1, '6-10', '0-1', 'Kalf'),
+    deadHang(),
   ]),
   torso_b: g('torso_b', 'Torso B', [
     r('db_lateral_raise', 2, HEAVY, '0-1', 'Yan omuz'),
@@ -319,12 +334,13 @@ const TORSO_LIMBS_DAYS: Record<string, TrainingDay> = {
   ]),
   limbs_b: g('limbs_b', 'Limbs B', [
     r('one_arm_db_preacher', 2, HEAVY, '1-2', 'Biceps'),
-    r('cable_oh_triceps_ext', 3, HEAVY, '0-1', 'Triceps'),
+    r('cable_oh_triceps_ext', 2, HEAVY, '0-1', 'Triceps'),
     r('lengthened_db_curl', 2, HEAVY, '1-2', 'Biceps'),
     r('single_arm_triceps_pushdown', 2, HEAVY, '0-1', 'Triceps'),
     r('squat', 2, HEAVY, '0-1', 'Quadriceps'),
     r('lying_leg_curl', 2, HEAVY, '0-1', 'Hamstring'),
     r('leg_extension', 2, HEAVY, '0-1', 'Quadriceps'),
+    deadHang(),
   ]),
   rest: REST,
 };
@@ -484,6 +500,17 @@ export const setRange = (
   return ranges[Math.min(i, ranges.length - 1)];
 };
 
+/** Süreyle ölçülen hareket mi (Dead Hang)? */
+export const isTimed = (exerciseId: string): boolean => exerciseById(exerciseId)?.metric === 'time';
+
+/** Hedef etiketi: "5-9 / 8-12" ya da süreli harekette "30-60 sn". */
+export const targetLabel = (ex: {
+  exerciseId: string;
+  repMin: number;
+  repMax: number;
+  ranges?: [number, number][];
+}) => `${rangeLabel(ex)}${isTimed(ex.exerciseId) ? ' sn' : ''}`;
+
 /** "5-9 / 8-12" ya da "6-10" biçiminde aralık etiketi. */
 export const rangeLabel = (ex: { repMin: number; repMax: number; ranges?: [number, number][] }) => {
   const ranges = ex.ranges && ex.ranges.length > 0 ? ex.ranges : [[ex.repMin, ex.repMax]];
@@ -494,7 +521,8 @@ export const rangeLabel = (ex: { repMin: number; repMax: number; ranges?: [numbe
 export const exerciseNote = (programTempo: string | undefined, pe: PlannedExercise | undefined) => {
   if (!pe) return null;
   const parts: string[] = [];
-  if (programTempo) parts.push(`Tempo ${programTempo}`);
+  // Süreli harekette tempo anlamsız; yalnızca hareket notu.
+  if (programTempo && !isTimed(pe.exerciseId)) parts.push(`Tempo ${programTempo}`);
   if (pe.rir) parts.push(`RIR ${pe.rir}`);
   if (pe.ranges && pe.ranges.length > 1)
     parts.push(
@@ -502,6 +530,7 @@ export const exerciseNote = (programTempo: string | undefined, pe: PlannedExerci
         pe.ranges.length - 1
       ].join('-')})`
     );
+  if (pe.note) parts.push(pe.note);
   return parts.length > 0 ? parts.join(' · ') : null;
 };
 

@@ -1,5 +1,6 @@
-import { PREACHER_THRESHOLD, dayById, exerciseById, getProgram } from '../data/program';
-import { Settings, WorkoutSession } from '../types';
+import { PREACHER_THRESHOLD, dayById, exerciseById, getProgram, isTimed } from '../data/program';
+import { BodyMeasurement, Settings, WorkoutSession } from '../types';
+import { MEASURE_LABEL, MeasureKey, fourWeekAverage, latestIn } from './measurements';
 import { addDays, fromKey } from './date';
 import {
   buildSuggestion,
@@ -49,7 +50,7 @@ export const progressArrow = (now: number, prev: number): '↑' | '=' | '↓' =>
 type Input = {
   sessions: WorkoutSession[];
   weights: Record<string, number>;
-  armMeasurements: Record<string, number>;
+  measurements: Record<string, BodyMeasurement>;
   programId: string;
   settings: Settings;
   extraSets: Record<string, number>;
@@ -85,6 +86,33 @@ export const buildCheckin = (input: Input, today: string): string => {
     ''
   );
 
+  // ---------- Ölçümler ----------
+  // Bu haftanın (Pzt–Paz) son ölçümü; geçen hafta = önceki haftanın son ölçümü.
+  lines.push('ÖLÇÜMLER');
+  const prevSun = addDays(sun, -7);
+  const measureLine = (k: MeasureKey) => {
+    const now = latestIn(input.measurements, k, mon, sun);
+    if (!now) return null;
+    const prev = latestIn(input.measurements, k, prevMon, prevSun);
+    const avg4 = fourWeekAverage(input.measurements, k, now.date);
+    const d = prev ? now.value - prev.value : null;
+    return `- ${MEASURE_LABEL[k]}: ${num(now.value, 1)} cm (geçen hafta: ${
+      prev ? `${num(prev.value, 1)} cm` : '—'
+    }, fark: ${d === null ? '—' : `${d >= 0 ? '+' : '-'}${num(Math.abs(d), 1)}`}) | 4 haftalık ortalama: ${
+      avg4 === null ? '—' : `${num(avg4, 1)} cm`
+    }`;
+  };
+  const arm = measureLine('arm');
+  const waist = measureLine('waist');
+  const chest = latestIn(input.measurements, 'chest', mon, sun);
+  if (!arm && !waist && !chest) lines.push('Bu hafta ölçüm yok');
+  else {
+    lines.push(arm ?? '- Kol: bu hafta ölçüm yok');
+    lines.push(waist ?? '- Bel: bu hafta ölçüm yok');
+    if (chest) lines.push(`- Göğüs: ${num(chest.value, 1)} cm`);
+  }
+  lines.push('');
+
   // ---------- Antrenman ----------
   lines.push('ANTRENMAN');
   const week = input.sessions
@@ -95,16 +123,28 @@ export const buildCheckin = (input: Input, today: string): string => {
     lines.push(`${dayById(session.dayId)?.name ?? session.dayId} – ${dm(session.date)}`);
     session.exercises.forEach((ex) => {
       const name = exerciseById(ex.exerciseId)?.name ?? ex.exerciseId;
-      const current = formatSetsShort(ex.sets) || 'kayıt yok';
+      const current = formatSetsShort(ex.sets, ex.exerciseId) || 'kayıt yok';
       // Geçen hafta: önce aynı gün (Torso A ↔ Torso A), yoksa geçen haftanın herhangi bir seansı.
       const history = exerciseHistory(input.sessions, ex.exerciseId).filter(
         (h) => h.session.date < session.date && inRange(h.session.date, prevMon, addDays(prevMon, 6))
       );
       const prev = history.find((h) => h.session.dayId === session.dayId) ?? history[0];
-      const prevText = prev ? formatSetsShort(prev.exercise.sets) : 'kayıt yok';
+      const prevText = prev ? formatSetsShort(prev.exercise.sets, ex.exerciseId) : 'kayıt yok';
       const first = ex.sets.find(isLogged);
       const prevFirst = prev?.exercise.sets.find(isLogged);
-      const arrow = first && prevFirst ? ` ${progressArrow(setE1RM(first), setE1RM(prevFirst))}` : '';
+      // Dead Hang gibi süreli harekette ok 1. setin süresine göre (saniye artışı), diğerlerinde Epley 1RM %1.
+      const arrow =
+        first && prevFirst
+          ? ` ${
+              isTimed(ex.exerciseId)
+                ? first.reps > prevFirst.reps
+                  ? '↑'
+                  : first.reps < prevFirst.reps
+                    ? '↓'
+                    : '='
+                : progressArrow(setE1RM(first), setE1RM(prevFirst))
+            }`
+          : '';
       lines.push(`- ${name}: ${current} (geçen hafta: ${prevText})${arrow}`);
     });
   });
@@ -149,13 +189,6 @@ export const buildCheckin = (input: Input, today: string): string => {
   warnings.forEach((w) => lines.push(`- ${w}`));
   lines.push('');
 
-  // ---------- Kol ölçüsü ----------
-  lines.push('KOL ÖLÇÜSÜ');
-  const arms = Object.entries(input.armMeasurements)
-    .filter(([d]) => inRange(d, mon, sun))
-    .sort(([a], [b]) => (a < b ? -1 : 1));
-  if (arms.length === 0) lines.push('Bu hafta ölçüm yok.');
-  arms.forEach(([d, cm]) => lines.push(`${dm(d)}: ${num(cm, 1)} cm`));
-
+  while (lines[lines.length - 1] === '') lines.pop();
   return lines.join('\n');
 };
