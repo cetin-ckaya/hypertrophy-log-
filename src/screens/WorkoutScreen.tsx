@@ -28,8 +28,10 @@ import {
   nextScheduledWorkout,
   plannedSetCount,
   programOfDay,
+  isTimed,
   rangeLabel,
   setRange,
+  targetLabel,
 } from '../data/program';
 import { formatRelative, formatShort, todayKey } from '../logic/date';
 import {
@@ -177,7 +179,7 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                           {exIndex + 1}. {meta?.name ?? ex.exerciseId}
                         </Text>
                       </View>
-                      <Tag label={`${ex.sets.length}×${rangeLabel(ex)}`} />
+                      <Tag label={`${ex.sets.length}×${targetLabel(ex)}`} />
                     </Row>
                     {(() => {
                       const note = exerciseNote(
@@ -193,7 +195,7 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                       <Text style={font.small}>
                         Geçen sefer{previous ? ` (${whenLabel(previous, active.dayId)})` : ''}:{' '}
                         <Text style={[font.bodyStrong, font.num, { fontSize: 13 }]}>
-                          {previous ? formatSetsShort(previous.exercise.sets) : 'kayıt yok'}
+                          {previous ? formatSetsShort(previous.exercise.sets, ex.exerciseId) : 'kayıt yok'}
                         </Text>
                       </Text>
                     </View>
@@ -244,6 +246,7 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                               <Text style={styles.setRange}>{setRange(ex, setIndex).join('-')}</Text>
                             ) : null}
                           </View>
+                          {isTimed(ex.exerciseId) ? null : (
                           <View style={{ flex: 1 }}>
                             <NumberStepper
                               value={set.weight}
@@ -254,14 +257,15 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                               compact
                             />
                           </View>
+                          )}
                           <View style={{ flex: 1 }}>
                             <NumberStepper
                               value={set.reps}
                               onChange={(v) => state.updateSet(exIndex, setIndex, { reps: Math.round(v) })}
-                              step={1}
-                              max={100}
+                              step={isTimed(ex.exerciseId) ? 5 : 1}
+                              max={isTimed(ex.exerciseId) ? 600 : 100}
                               decimals={0}
-                              suffix="tek"
+                              suffix={isTimed(ex.exerciseId) ? 'sn' : 'tek'}
                               compact
                             />
                           </View>
@@ -399,14 +403,14 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                           {i + 1}. {meta?.name ?? ex.exerciseId}
                         </Text>
                         <Text style={[font.labelSm, font.num]}>
-                          {plannedSetCount(nextDay.id, ex)}×{rangeLabel(ex)}
+                          {plannedSetCount(nextDay.id, ex)}×{targetLabel(ex)}
                           {ex.rir ? ` · RIR ${ex.rir}` : ''}
                         </Text>
                       </Row>
                       <Row gap={spacing.sm} style={{ marginTop: 2, flexWrap: 'wrap' }}>
                         <Text style={[font.small, font.num, { color: colors.muted }]}>
                           {previous
-                            ? `${formatSetsShort(previous.exercise.sets)} — ${whenLabel(previous, nextDay.id)}`
+                            ? `${formatSetsShort(previous.exercise.sets, ex.exerciseId)} — ${whenLabel(previous, nextDay.id)}`
                             : 'Kayıt yok'}
                         </Text>
                         {flag ? <Text style={styles.previewFlag}>{flag}</Text> : null}
@@ -494,7 +498,7 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                       <Row key={`${ex.exerciseId}-${i}`} style={{ alignItems: 'flex-start' }} gap={spacing.sm}>
                         <Text style={[font.small, { flex: 1 }]}>{exerciseById(ex.exerciseId)?.name ?? ex.exerciseId}</Text>
                         <Text style={[font.small, font.num, { color: colors.ink, textAlign: 'right', flexShrink: 1 }]}>
-                          {formatSetsShort(ex.sets) || 'kayıt yok'}
+                          {formatSetsShort(ex.sets, ex.exerciseId) || 'kayıt yok'}
                         </Text>
                       </Row>
                     ))}
@@ -542,10 +546,10 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                   <Text style={font.tiny}>{formatShort(pr.bestE1RMDate)}</Text>
                 </View>
                 <Text style={[font.bodyStrong, font.num, styles.prCol]}>
-                  {trimNum(pr.maxWeight)}×{pr.maxWeightReps}
+                  {pr.bestSeconds !== undefined ? `${pr.bestSeconds} sn` : `${trimNum(pr.maxWeight)}×${pr.maxWeightReps}`}
                 </Text>
                 <Text style={[font.bodyStrong, font.num, styles.prCol, { color: colors.accentInk }]}>
-                  {pr.bestE1RM.toFixed(1).replace('.', ',')}
+                  {pr.bestSeconds !== undefined ? '—' : pr.bestE1RM.toFixed(1).replace('.', ',')}
                 </Text>
               </View>
             ))}

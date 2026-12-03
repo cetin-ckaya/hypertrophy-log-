@@ -16,7 +16,7 @@ export const useCheckinCopy = () => {
       {
         sessions: state.sessions,
         weights: state.weights,
-        armMeasurements: state.armMeasurements ?? {},
+        measurements: state.measurements ?? {},
         programId: state.programId,
         settings: state.settings,
         extraSets: state.extraSets ?? {},
@@ -41,7 +41,7 @@ export const WeeklyCheckin = () => {
         {
           sessions: state.sessions,
           weights: state.weights,
-          armMeasurements: state.armMeasurements ?? {},
+          measurements: state.measurements ?? {},
           programId: state.programId,
           settings: state.settings,
           extraSets: state.extraSets ?? {},
@@ -85,7 +85,7 @@ export const WeeklyCheckin = () => {
       ) : (
         <Text style={font.tiny}>
           Pazartesi–Cuma ({formatShort(mon)} – {formatShort(fri)}): kilo, antrenmanlar ve geçen haftayla
-          karşılaştırma (↑ / = / ↓, 1. setin tahmini 1RM'i, %1 eşik), uyarılar ve kol ölçüsü.
+          karşılaştırma (↑ / = / ↓, 1. setin tahmini 1RM'i, %1 eşik), ölçümler (kol, bel, göğüs) ve uyarılar.
         </Text>
       )}
     </Section>

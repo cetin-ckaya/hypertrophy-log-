@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AdjustmentCard } from '../components/AdjustmentCard';
-import { ArmMeasurements } from '../components/ArmMeasurements';
+import { BodyMeasurements } from '../components/BodyMeasurements';
 import { WeeklyCheckin } from '../components/WeeklyCheckin';
 import { BarChart, LineChart } from '../components/charts';
 import {
@@ -153,7 +153,7 @@ export const StatsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
         ) : null}
       </Section>
 
-      <ArmMeasurements />
+      <BodyMeasurements />
 
       <Section>
         <Text style={font.h3}>Haftalık hacim · kas grubu</Text>

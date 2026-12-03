@@ -7,13 +7,14 @@ import {
   DEFAULT_PROGRAM_ID,
   dayForDate,
   extraSetKey,
+  deadHang,
   getProgram,
   isBuiltIn,
   plannedSetCount,
   syncCustomContent,
   syncExtraSets,
 } from '../data/program';
-import { SEED_ARM, SEED_SESSIONS, SEED_WEIGHTS } from '../data/seed';
+import { SEED_ARM, SEED_MEASUREMENTS, SEED_SESSIONS, SEED_WEIGHTS } from '../data/seed';
 import { addDays, daysBetween, lastSunday, todayKey } from '../logic/date';
 import {
   buildDayMeals,
@@ -26,6 +27,7 @@ import { buildSuggestion, isLogged, lastPerformance } from '../logic/progression
 import { decideAdjustment, weeklyTrend } from '../logic/weight';
 import {
   Adjustment,
+  BodyMeasurement,
   DayLog,
   EnergyTargets,
   Exercise,
@@ -49,7 +51,6 @@ const DEFAULT_SETTINGS: Settings = {
     weigh: { enabled: true, time: '09:00' },
     workout: { enabled: true, time: '15:00' },
     checkin: { enabled: true, time: '20:00' },
-    measure: { enabled: true, time: '09:00' },
     gainer: { enabled: true, time: '12:00' },
   },
 };
@@ -64,6 +65,19 @@ const DEFAULT_PROFILE: Profile = {
 };
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+/** Eski sürümlerdeki ayrı kol kaydı (v11'de measurements'a taşındı). */
+type LegacyState = { armMeasurements?: Record<string, number> };
+
+const measurementsFromArm = (arm: Record<string, number>): Record<string, BodyMeasurement> =>
+  Object.fromEntries(Object.entries(arm).map(([d, cm]) => [d, { arm: cm }]));
+
+/** Başlangıç ölçümleri: eski kol kaydı + yeni düzenin ilk ölçümü (28 Kas). */
+const seedMeasurements = (): Record<string, BodyMeasurement> => {
+  const out = measurementsFromArm(SEED_ARM);
+  for (const [d, m] of Object.entries(SEED_MEASUREMENTS)) out[d] = { ...m, ...(out[d] ?? {}) };
+  return out;
+};
 
 export type ExportPayload = {
   version: number;
@@ -97,8 +111,8 @@ type State = {
   pendingAdjustment: Adjustment | null;
   adjustments: Adjustment[];
 
-  /** Kol ölçüsü (cm), tarih → değer. */
-  armMeasurements: Record<string, number>;
+  /** Haftalık vücut ölçümleri (cm): tarih → kol / bel / göğüs. */
+  measurements: Record<string, BodyMeasurement>;
   /** Plana kalıcı eklenen setler: `${dayId}:${exerciseId}` → ek set sayısı. */
   extraSets: Record<string, number>;
   /** Uygulama içi hatırlatıcı kartlarının kapatıldığı gün: anahtar → tarih. */
@@ -151,8 +165,9 @@ type Actions = {
 
   // Kilo & otomatik ayar
   logWeight: (date: string, kg: number) => void;
-  logArm: (date: string, cm: number) => void;
-  removeArm: (date: string) => void;
+  /** Bir günün ölçümlerini günceller; undefined verilen alan silinir. */
+  setMeasurement: (date: string, patch: BodyMeasurement) => void;
+  removeMeasurement: (date: string) => void;
   addExtraSet: (dayId: string, exerciseId: string) => void;
   dismissReminder: (key: string, date: string) => void;
   setPushSnapshot: (snapshot: string | null) => void;
@@ -191,7 +206,7 @@ const initialState = (): State => ({
   weights: {},
   pendingAdjustment: null,
   adjustments: [],
-  armMeasurements: { ...SEED_ARM },
+  measurements: seedMeasurements(),
   extraSets: {},
   dismissedReminders: {},
   pushSnapshot: null,
@@ -603,16 +618,25 @@ export const useStore = create<Store>()(
         })),
 
       // ---------- Kilo ----------
-      logArm: (date, cm) =>
-        set((s) => ({
-          armMeasurements: { ...s.armMeasurements, [date]: Math.round(cm * 10) / 10 },
-        })),
-
-      removeArm: (date) =>
+      setMeasurement: (date, patch) =>
         set((s) => {
-          const armMeasurements = { ...s.armMeasurements };
-          delete armMeasurements[date];
-          return { armMeasurements };
+          const next: BodyMeasurement = { ...(s.measurements[date] ?? {}) };
+          (Object.keys(patch) as (keyof BodyMeasurement)[]).forEach((k) => {
+            const v = patch[k];
+            if (v === undefined || Number.isNaN(v)) delete next[k];
+            else next[k] = Math.round(v * 10) / 10;
+          });
+          const measurements = { ...s.measurements };
+          if (Object.keys(next).length === 0) delete measurements[date];
+          else measurements[date] = next;
+          return { measurements };
+        }),
+
+      removeMeasurement: (date) =>
+        set((s) => {
+          const measurements = { ...s.measurements };
+          delete measurements[date];
+          return { measurements };
         }),
 
       addExtraSet: (dayId, exerciseId) =>
@@ -754,7 +778,7 @@ export const useStore = create<Store>()(
             dayLogs: s.dayLogs,
             weights: s.weights,
             adjustments: s.adjustments,
-            armMeasurements: s.armMeasurements,
+            measurements: s.measurements,
             extraSets: s.extraSets,
           },
         };
@@ -788,7 +812,7 @@ export const useStore = create<Store>()(
             adjustments: Array.isArray(data.adjustments) ? data.adjustments : [],
             pendingAdjustment: null,
             activeSession: null,
-            armMeasurements: data.armMeasurements ?? {},
+            measurements: data.measurements ?? measurementsFromArm(data.armMeasurements ?? {}),
             extraSets: data.extraSets ?? {},
           });
           syncCustomContent(data.customPrograms ?? {}, data.customExercises ?? {});
@@ -807,7 +831,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'hipertrofi-store-v1',
-      version: 10,
+      version: 11,
       storage: createJSONStorage(() => AsyncStorage),
       /**
        * v3: öğün planı protein 165 g / yağ 72 g hedefine göre yeniden kuruldu,
@@ -905,12 +929,15 @@ export const useStore = create<Store>()(
           sessions.sort((a, b) => (a.completedAt ?? a.startedAt) - (b.completedAt ?? b.startedAt));
           const weights = { ...(state.weights ?? {}) };
           for (const [d, kg] of Object.entries(SEED_WEIGHTS)) if (weights[d] === undefined) weights[d] = kg;
-          const armMeasurements = { ...SEED_ARM, ...(state.armMeasurements ?? {}) };
+          const armMeasurements = { ...SEED_ARM, ...((state as LegacyState).armMeasurements ?? {}) };
           state = {
             ...state,
             sessions,
             weights,
             armMeasurements,
+          } as Partial<State> & LegacyState;
+          state = {
+            ...state,
             extraSets: state.extraSets ?? {},
             dismissedReminders: state.dismissedReminders ?? {},
             settings: {
@@ -923,6 +950,52 @@ export const useStore = create<Store>()(
             cycleIndex: 0,
             // Eski programdan yarım kalmış bir oturum varsa korunur.
             activeSession: state.activeSession ?? null,
+          };
+        }
+        if (version < 11) {
+          const base = initialState();
+          // Ayrı kol kaydı → ölçüm kaydı (kol / bel / göğüs). Hiçbir değer silinmez.
+          const { armMeasurements: legacyArm, ...rest } = state as Partial<State> & LegacyState;
+          const measurements: Record<string, BodyMeasurement> = {
+            ...measurementsFromArm(legacyArm ?? {}),
+            ...(rest.measurements ?? {}),
+          };
+          for (const [d, m] of Object.entries(SEED_MEASUREMENTS))
+            measurements[d] = { ...m, ...(measurements[d] ?? {}) };
+          // Aylık kol ölçümü hatırlatıcısı kaldırıldı (kol artık her Cuma ölçülüyor).
+          const reminders = { ...base.settings.reminders, ...(rest.settings?.reminders ?? {}) } as Record<string, unknown>;
+          delete reminders.measure;
+          // Torso / Limbs düzenlendiyse aynı program değişiklikleri kullanıcı sürümüne de uygulanır.
+          const customPrograms = { ...(rest.customPrograms ?? {}) };
+          const own = customPrograms.torso_limbs;
+          if (own) {
+            const days = { ...own.days };
+            const withHang = (id: string) => {
+              const d = days[id];
+              if (!d || d.kind !== 'workout' || d.exercises.some((e) => e.exerciseId === 'dead_hang')) return;
+              days[id] = { ...d, exercises: [...d.exercises, deadHang()] };
+            };
+            const lb = days.limbs_b;
+            if (lb)
+              days.limbs_b = {
+                ...lb,
+                exercises: lb.exercises.map((e) =>
+                  e.exerciseId === 'cable_oh_triceps_ext' && e.sets === 3 ? { ...e, sets: 2 } : e
+                ),
+              };
+            withHang('limbs_a');
+            withHang('limbs_b');
+            customPrograms.torso_limbs = { ...own, days };
+          }
+          state = {
+            ...rest,
+            measurements,
+            customPrograms,
+            settings: {
+              ...base.settings,
+              ...(rest.settings ?? {}),
+              reminders: reminders as unknown as State['settings']['reminders'],
+            },
           };
         }
         if (version < 5) {

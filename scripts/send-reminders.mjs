@@ -68,12 +68,6 @@ const local = (d) => {
 
 const today = local(now);
 
-const isLastFriday = () => {
-  if (today.weekday !== 5) return false;
-  const later = local(new Date(now.getTime() + 7 * 86400000));
-  return later.date.slice(0, 7) !== today.date.slice(0, 7);
-};
-
 const minutesOf = (hhmm) => {
   const [h, m] = String(hhmm || '').split(':').map(Number);
   return (h || 0) * 60 + (m || 0);
@@ -86,22 +80,22 @@ const candidates = () => {
   const add = (key, title, body, applies = true) => {
     if (r[key]?.enabled && applies) list.push({ key, time: r[key].time, title, body });
   };
-  add('weigh', 'Sabah tartı', 'Aç karnına, tuvaletten sonra tartıl.');
+  // Cuma: tartıyla birlikte haftalık kol ve bel ölçümü.
+  add(
+    'weigh',
+    'Sabah tartı',
+    today.weekday === 5 ? 'Tartıl, kol ve bel ölçünü gir.' : 'Aç karnına, tuvaletten sonra tartıl.'
+  );
   const workout = (config.schedule || {})[today.weekday];
   add('workout', 'Antrenman günü', `Bugün: ${workout}`, Boolean(workout));
-  add('gainer', 'Gainer', "Günlük gainer'ını içtin mi?");
+  add('gainer', 'Gainer', 'Gainer + D3K2 (1 puf).');
   add(
     'checkin',
     'Haftalık check-in',
     'Check-in zamanı: haftalık özeti kopyala ve koçuna gönder.',
     today.weekday === 5
   );
-  add(
-    'measure',
-    'Kol ölçüm günü',
-    'Sabah, aç karnına, pompasız, kasılı, en kalın nokta.',
-    isLastFriday()
-  );
+  // Aylık kol ölçümü kaldırıldı: kol ve bel artık her Cuma tartıyla birlikte ölçülüyor.
   return list;
 };
 

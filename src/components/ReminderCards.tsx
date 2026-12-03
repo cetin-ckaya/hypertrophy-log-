@@ -31,7 +31,7 @@ export const ReminderCards = ({ go }: { go: (tab: TabKey) => void }) => {
       sessions: state.sessions,
       activeDayId: state.activeSession?.dayId ?? null,
       weights: state.weights,
-      armMeasurements: state.armMeasurements ?? {},
+      measurements: state.measurements ?? {},
       todayLog: dayLogFor(state, today),
       dismissed: state.dismissedReminders ?? {},
     },
@@ -43,7 +43,13 @@ export const ReminderCards = ({ go }: { go: (tab: TabKey) => void }) => {
   const action = (r: DueReminder) => {
     switch (r.key) {
       case 'weigh':
-        return <Button title="Kiloyu gir →" variant="ink" onPress={() => go('stats')} />;
+        return (
+          <Button
+            title={r.title === 'Haftalık ölçüm' ? 'Ölçümü gir →' : 'Kiloyu gir →'}
+            variant="ink"
+            onPress={() => go('stats')}
+          />
+        );
       case 'workout':
         return (
           <Button
@@ -72,8 +78,6 @@ export const ReminderCards = ({ go }: { go: (tab: TabKey) => void }) => {
             }}
           />
         );
-      case 'measure':
-        return <Button title="Ölçümü gir →" variant="ink" onPress={() => go('stats')} />;
     }
   };
 
