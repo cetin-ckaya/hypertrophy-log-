@@ -315,12 +315,20 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
               title="Antrenmanı tamamla →"
               size="lg"
               style={{ marginTop: spacing.lg }}
-              onPress={() =>
-                confirm('Antrenmanı tamamla', 'Kayıt edilip döngü bir sonraki güne geçecek.', () => {
+              onPress={() => {
+                // Hiç tekrar/süre girilmemiş ve hiçbir seti işaretlenmemiş hareketleri tamamlamadan önce göster.
+                const missing = active.exercises
+                  .filter((e) => !e.sets.some((x) => x.reps > 0) && !e.sets.some((x) => x.done))
+                  .map((e) => exerciseById(e.exerciseId)?.name ?? e.exerciseId);
+                const message =
+                  missing.length > 0
+                    ? `Set girilmeyen hareketler:\n• ${missing.join('\n• ')}\n\nBu hareketler için set kaydedilmeyecek. Yine de tamamlansın mı?`
+                    : 'Kayıt edilip döngü bir sonraki güne geçecek.';
+                confirm('Antrenmanı tamamla', message, () => {
                   state.completeWorkout();
                   go('home');
-                })
-              }
+                });
+              }}
             />
             <Button
               title="Antrenmanı iptal et"
