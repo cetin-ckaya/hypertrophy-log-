@@ -22,6 +22,12 @@ const dm = (key: string) => {
 
 const num = (n: number, digits = 2) => n.toFixed(digits).replace('.', ',');
 
+/** İşaretli fark: +0,3 / -0,5; yuvarlanınca sıfırsa işaretsiz "0,0". */
+const signedNum = (d: number, digits: number) => {
+  const text = num(Math.abs(d), digits);
+  return Number(text.replace(',', '.')) === 0 ? text : `${d > 0 ? '+' : '-'}${text}`;
+};
+
 const inRange = (key: string, from: string, to: string) => key >= from && key <= to;
 
 /** Haftanın Pazartesi–Cuma aralığı (hafta sonu da o haftaya sayılır). */
@@ -78,7 +84,7 @@ export const buildCheckin = (input: Input, today: string): string => {
     `Girilen günler: ${weekWeights.length ? weekWeights.map(([d, w]) => `${dm(d)}: ${num(w)}`).join(', ') : 'yok'}`
   );
   const diff =
-    nowAvg !== null && prevAvg !== null ? `${nowAvg - prevAvg >= 0 ? '+' : '-'}${num(Math.abs(nowAvg - prevAvg))} kg` : '—';
+    nowAvg !== null && prevAvg !== null ? `${signedNum(nowAvg - prevAvg, 2)} kg` : '—';
   lines.push(
     `Haftalık ortalama: ${nowAvg === null ? '—' : `${num(nowAvg)} kg`} (geçen hafta: ${
       prevAvg === null ? '—' : `${num(prevAvg)} kg`
@@ -98,7 +104,7 @@ export const buildCheckin = (input: Input, today: string): string => {
     const d = prev ? now.value - prev.value : null;
     return `- ${MEASURE_LABEL[k]}: ${num(now.value, 1)} cm (geçen hafta: ${
       prev ? `${num(prev.value, 1)} cm` : '—'
-    }, fark: ${d === null ? '—' : `${d >= 0 ? '+' : '-'}${num(Math.abs(d), 1)}`}) | 4 haftalık ortalama: ${
+    }, fark: ${d === null ? '—' : signedNum(d, 1)}) | 4 haftalık ortalama: ${
       avg4 === null ? '—' : `${num(avg4, 1)} cm`
     }`;
   };
@@ -123,7 +129,8 @@ export const buildCheckin = (input: Input, today: string): string => {
     lines.push(`${dayById(session.dayId)?.name ?? session.dayId} – ${dm(session.date)}`);
     session.exercises.forEach((ex) => {
       const name = exerciseById(ex.exerciseId)?.name ?? ex.exerciseId;
-      const current = formatSetsShort(ex.sets, ex.exerciseId) || 'kayıt yok';
+      // Seansta olup hiç set girilmemiş hareket: "yapılmadı" (uyarılarda da listelenir).
+      const current = formatSetsShort(ex.sets, ex.exerciseId) || 'yapılmadı';
       // Geçen hafta: önce aynı gün (Torso A ↔ Torso A), yoksa geçen haftanın herhangi bir seansı.
       const history = exerciseHistory(input.sessions, ex.exerciseId).filter(
         (h) => h.session.date < session.date && inRange(h.session.date, prevMon, addDays(prevMon, 6))
@@ -169,12 +176,11 @@ export const buildCheckin = (input: Input, today: string): string => {
   week.forEach((session) =>
     session.exercises.forEach((ex) => {
       const n = skippedCount(ex);
-      if (n > 0)
-        warnings.push(
-          `${dayById(session.dayId)?.name ?? session.dayId} ${dm(session.date)} · ${
-            exerciseById(ex.exerciseId)?.name ?? ex.exerciseId
-          }: ${n} set atlandı`
-        );
+      const where = `${dayById(session.dayId)?.name ?? session.dayId} ${dm(session.date)} · ${
+        exerciseById(ex.exerciseId)?.name ?? ex.exerciseId
+      }`;
+      if (n > 0) warnings.push(`${where}: ${n} set atlandı`);
+      else if (!ex.sets.some(isLogged)) warnings.push(`${where}: yapılmadı (set girilmedi)`);
     })
   );
   const preacherKey = `${PREACHER_THRESHOLD.dayId}:${PREACHER_THRESHOLD.exerciseId}`;
