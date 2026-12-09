@@ -191,13 +191,31 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                   </Pressable>
 
                   <View style={styles.noteRow}>
-                    <View style={styles.note}>
-                      <Text style={font.small}>
+                    <View style={[styles.note, { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }]}>
+                      <Text style={[font.small, { flex: 1 }]}>
                         Geçen sefer{previous ? ` (${whenLabel(previous, active.dayId)})` : ''}:{' '}
                         <Text style={[font.bodyStrong, font.num, { fontSize: 13 }]}>
                           {previous ? formatSetsShort(previous.exercise.sets, ex.exerciseId) : 'kayıt yok'}
                         </Text>
                       </Text>
+                      {previous && previous.exercise.sets.some((x) => x.reps > 0) ? (
+                        <Pressable
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${meta?.name ?? ex.exerciseId} geçen seferle doldur`}
+                          onPress={() => {
+                            // Geçen seferin setlerini (ağırlık + tekrar/süre) bu setlere yaz; işaretlemez.
+                            const prevSets = previous.exercise.sets.filter((x) => x.reps > 0);
+                            ex.sets.forEach((cur, i) => {
+                              const src = prevSets[i];
+                              if (src && !cur.done)
+                                state.updateSet(exIndex, i, { weight: src.weight, reps: src.reps });
+                            });
+                          }}
+                        >
+                          <Text style={styles.fillText}>Aynısını doldur</Text>
+                        </Pressable>
+                      ) : null}
                     </View>
                     {showTip ? (
                       <View style={styles.tip}>
@@ -609,6 +627,7 @@ const styles = StyleSheet.create({
     color: colors.accent,
   },
   setNoWrap: { width: 32 },
+  fillText: { fontFamily: fonts.extra, fontSize: 10.5, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.accentDeep },
   setNo: { fontFamily: fonts.bold, fontSize: 12, color: colors.muted },
   setRange: { fontFamily: fonts.medium, fontSize: 10, color: colors.muted, fontVariant: ['tabular-nums'] },
   skipped: { fontFamily: fonts.bold, fontSize: 11, color: colors.accent, marginTop: 2, marginLeft: 38 },
