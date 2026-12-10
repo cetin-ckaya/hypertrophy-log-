@@ -20,6 +20,10 @@ export const useCheckinCopy = () => {
         programId: state.programId,
         settings: state.settings,
         extraSets: state.extraSets ?? {},
+        dayLogs: state.dayLogs,
+        foods: state.foods,
+        calorieTarget: state.calorieTarget,
+        proteinTarget: state.macroTargets.protein,
       },
       day
     );
@@ -45,6 +49,10 @@ export const WeeklyCheckin = () => {
           programId: state.programId,
           settings: state.settings,
           extraSets: state.extraSets ?? {},
+          dayLogs: state.dayLogs,
+          foods: state.foods,
+          calorieTarget: state.calorieTarget,
+          proteinTarget: state.macroTargets.protein,
         },
         day
       )
@@ -85,7 +93,7 @@ export const WeeklyCheckin = () => {
       ) : (
         <Text style={font.tiny}>
           Pazartesi–Cuma ({formatShort(mon)} – {formatShort(fri)}): kilo, antrenmanlar ve geçen haftayla
-          karşılaştırma (↑ / = / ↓, 1. setin tahmini 1RM'i, %1 eşik), ölçümler (kol, bel, göğüs) ve uyarılar.
+          karşılaştırma (↑ / = / ↓, 1. setin tahmini 1RM'i, %1 eşik), ölçümler (kol, bel, göğüs), beslenme ortalaması ve uyarılar.
         </Text>
       )}
     </Section>

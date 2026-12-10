@@ -1,5 +1,6 @@
 import { PREACHER_THRESHOLD, dayById, exerciseById, getProgram, isTimed } from '../data/program';
-import { BodyMeasurement, Settings, WorkoutSession } from '../types';
+import { BodyMeasurement, DayLog, Food, Settings, WorkoutSession } from '../types';
+import { eatenMacros } from './nutrition';
 import { MEASURE_LABEL, MeasureKey, fourWeekAverage, latestIn } from './measurements';
 import { addDays, fromKey } from './date';
 import {
@@ -60,6 +61,11 @@ type Input = {
   programId: string;
   settings: Settings;
   extraSets: Record<string, number>;
+  /** Beslenme özeti için (isteğe bağlı). */
+  dayLogs?: Record<string, DayLog>;
+  foods?: Record<string, Food>;
+  calorieTarget?: number;
+  proteinTarget?: number;
 };
 
 export const buildCheckin = (input: Input, today: string): string => {
@@ -118,6 +124,32 @@ export const buildCheckin = (input: Input, today: string): string => {
     if (chest) lines.push(`- Göğüs: ${num(chest.value, 1)} cm`);
   }
   lines.push('');
+
+  // ---------- Beslenme ----------
+  // "Yedim" işaretlenen öğünlerden; yalnızca en az bir öğünü işaretlenmiş günler sayılır.
+  if (input.dayLogs && input.foods) {
+    const foods = input.foods;
+    const logged = Object.values(input.dayLogs)
+      .filter((l) => inRange(l.date, mon, fri) && l.meals.some((m) => m.eaten))
+      .map((l) => ({ m: eatenMacros(l.meals, foods), full: l.meals.length > 0 && l.meals.every((x) => x.eaten) }));
+    lines.push('BESLENME');
+    if (logged.length === 0) lines.push('Bu hafta öğün kaydı yok');
+    else {
+      const kcal = logged.reduce((s, x) => s + x.m.kcal, 0) / logged.length;
+      const protein = logged.reduce((s, x) => s + x.m.protein, 0) / logged.length;
+      const target = input.calorieTarget;
+      const gap = target ? kcal - target : null;
+      lines.push(
+        `- Ortalama: ${Math.round(kcal).toLocaleString('tr-TR')} kcal${
+          target ? ` (hedef ${target.toLocaleString('tr-TR')}, fark: ${gap! >= 0 ? '+' : '-'}${Math.abs(Math.round(gap!)).toLocaleString('tr-TR')})` : ''
+        } · protein ${Math.round(protein)} g${input.proteinTarget ? ` (hedef ${input.proteinTarget} g)` : ''}`
+      );
+      lines.push(
+        `- Kayıt: ${logged.length}/5 gün · tüm öğünler tamam: ${logged.filter((x) => x.full).length} gün`
+      );
+    }
+    lines.push('');
+  }
 
   // ---------- Antrenman ----------
   lines.push('ANTRENMAN');
