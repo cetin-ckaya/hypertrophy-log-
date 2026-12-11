@@ -51,6 +51,8 @@ export const HomeScreen = ({ go }: { go: (tab: TabKey) => void }) => {
   const [weightDraft, setWeightDraft] = useState<number>(
     state.weights[today] ?? latestAverage(state.weights) ?? state.profile.startWeightKg
   );
+  /** Bugünün kilosu girildiyse yanlış girişi düzeltmek için düzenleme modu. */
+  const [editingWeight, setEditingWeight] = useState(false);
 
   useEffect(() => {
     state.checkAdjustment();
@@ -240,10 +242,57 @@ export const HomeScreen = ({ go }: { go: (tab: TabKey) => void }) => {
               <Sparkline values={sparkValues} width={130} height={48} />
             </Row>
 
-            {weighedToday ? (
-              <Text style={font.bodyStrong}>
-                Bugünün kilosu girildi: {formatKg(state.weights[today])} kg
-              </Text>
+            {weighedToday && !editingWeight ? (
+              <Row style={{ justifyContent: 'space-between', alignItems: 'center' }} gap={spacing.sm}>
+                <Text style={[font.bodyStrong, { flex: 1 }]}>
+                  Bugünün kilosu girildi: {formatKg(state.weights[today])} kg
+                </Text>
+                <Button
+                  title="Düzelt"
+                  variant="ghost"
+                  onPress={() => {
+                    setWeightDraft(state.weights[today]);
+                    setEditingWeight(true);
+                  }}
+                />
+              </Row>
+            ) : weighedToday && editingWeight ? (
+              <>
+                <Text style={font.small}>Bugünün kilosunu düzelt:</Text>
+                <Row gap={spacing.sm}>
+                  <View style={{ flex: 1 }}>
+                    <NumberStepper
+                      value={weightDraft}
+                      onChange={setWeightDraft}
+                      step={0.1}
+                      min={30}
+                      max={250}
+                      suffix="kg"
+                      decimals={2}
+                    />
+                  </View>
+                  <Button
+                    title="Kaydet"
+                    variant="ink"
+                    onPress={() => {
+                      state.logWeight(today, weightDraft);
+                      setEditingWeight(false);
+                    }}
+                  />
+                </Row>
+                <Row gap={spacing.sm}>
+                  <Button title="Vazgeç" variant="ghost" onPress={() => setEditingWeight(false)} style={{ flex: 1 }} />
+                  <Button
+                    title="Bugünün kilosunu sil"
+                    variant="ghost"
+                    onPress={() => {
+                      state.removeWeight(today);
+                      setEditingWeight(false);
+                    }}
+                    style={{ flex: 1 }}
+                  />
+                </Row>
+              </>
             ) : (
               <>
                 <Text style={font.small}>Bugün kilonu girmedin — aç karnına, tuvaletten sonra.</Text>

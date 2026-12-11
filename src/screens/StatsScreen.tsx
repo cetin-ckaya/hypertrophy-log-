@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AdjustmentCard } from '../components/AdjustmentCard';
 import { BodyMeasurements } from '../components/BodyMeasurements';
@@ -32,6 +32,9 @@ export const StatsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
   const state = useStore();
   const today = todayKey();
   const completed = state.sessions.filter((s) => s.completedAt);
+  /** Geçmiş bir tartıyı düzeltme: düzenlenen tarih ve taslak değer. */
+  const [editDate, setEditDate] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState<number>(0);
   const [weightDraft, setWeightDraft] = useState<number>(
     state.weights[today] ?? latestAverage(state.weights) ?? state.profile.startWeightKg
   );
@@ -111,11 +114,8 @@ export const StatsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
         <Row gap={spacing.sm}>
           <View style={{ flex: 1 }}>
             <NumberStepper
-              value={state.weights[today] ?? weightDraft}
-              onChange={(v) => {
-                setWeightDraft(v);
-                if (weighedToday) state.logWeight(today, v);
-              }}
+              value={weightDraft}
+              onChange={setWeightDraft}
               step={0.1}
               min={30}
               max={250}
@@ -126,7 +126,7 @@ export const StatsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
           <Button
             title={weighedToday ? 'Güncelle' : 'Kaydet'}
             variant="ink"
-            onPress={() => state.logWeight(today, state.weights[today] ?? weightDraft)}
+            onPress={() => state.logWeight(today, weightDraft)}
           />
         </Row>
         <Text style={font.small}>
@@ -141,14 +141,58 @@ export const StatsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
               .slice()
               .reverse()
               .slice(0, 10)
-              .map((e) => (
-                <DataRow
-                  key={e.date}
-                  label={formatRelative(e.date)}
-                  value={`${formatKg(e.weight)} kg`}
-                  strong
-                />
-              ))}
+              .map((e) =>
+                editDate === e.date ? (
+                  <View key={e.date} style={{ gap: spacing.sm, paddingVertical: spacing.sm }}>
+                    <Text style={font.bodyStrong}>
+                      {formatRelative(e.date)} · {formatShort(e.date)} kilosunu düzelt
+                    </Text>
+                    <NumberStepper
+                      value={editValue}
+                      onChange={setEditValue}
+                      step={0.1}
+                      min={30}
+                      max={250}
+                      decimals={2}
+                      suffix="kg"
+                    />
+                    <Row gap={spacing.sm}>
+                      <Button
+                        title="Kaydet"
+                        variant="ink"
+                        style={{ flex: 1 }}
+                        onPress={() => {
+                          state.logWeight(e.date, editValue);
+                          if (e.date === today) setWeightDraft(editValue);
+                          setEditDate(null);
+                        }}
+                      />
+                      <Button title="Vazgeç" variant="ghost" style={{ flex: 1 }} onPress={() => setEditDate(null)} />
+                      <Button
+                        title="Sil"
+                        variant="ghost"
+                        style={{ flex: 1 }}
+                        onPress={() => {
+                          state.removeWeight(e.date);
+                          setEditDate(null);
+                        }}
+                      />
+                    </Row>
+                  </View>
+                ) : (
+                  <Pressable
+                    key={e.date}
+                    onPress={() => {
+                      setEditDate(e.date);
+                      setEditValue(e.weight);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${formatShort(e.date)} kilosunu düzelt`}
+                  >
+                    <DataRow label={`${formatRelative(e.date)} · düzelt ›`} value={`${formatKg(e.weight)} kg`} strong />
+                  </Pressable>
+                )
+              )}
           </View>
         ) : null}
       </Section>
