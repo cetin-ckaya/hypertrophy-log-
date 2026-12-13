@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { LineChart } from './charts';
 import { TrashIcon } from './icons';
@@ -9,6 +9,18 @@ import { addDays, formatRelative, formatShort, todayKey } from '../logic/date';
 import { MEASURE_LABEL, MeasureKey, cm, fourWeekAverage, series } from '../logic/measurements';
 import { useStore } from '../store/store';
 import { colors, font, fonts, spacing } from '../theme';
+
+const confirmDelete = (message: string, onOk: () => void) => {
+  if (Platform.OS === 'web') {
+    // eslint-disable-next-line no-alert
+    if (typeof window !== 'undefined' && window.confirm(message)) onOk();
+    return;
+  }
+  Alert.alert('Ölçümü sil', message, [
+    { text: 'Vazgeç', style: 'cancel' },
+    { text: 'Sil', style: 'destructive', onPress: onOk },
+  ]);
+};
 
 export const MEASURE_NOTE =
   'Cuma sabahı, tuvaletten sonra, aç karnına, tartıldıktan hemen sonra. Kol: bükülü ve kasılı, en kalın nokta, hep aynı kol. Bel: göbek deliği hizası, nefes normal verilmişken, karın içeri çekilmeden.';
@@ -141,11 +153,27 @@ export const BodyMeasurements = () => {
         }}
       />
 
+      {entries.length > 0 ? (
+        <Text style={[font.tiny, { marginTop: spacing.sm }]}>Düzeltmek için bir ölçüme dokun; forma yüklenir.</Text>
+      ) : null}
       {entries.slice(0, 8).map(([d, m]) => (
-        <Row key={d} style={styles.item} gap={spacing.sm}>
-          <Text style={[font.small, { width: 52 }]}>{formatShort(d)}</Text>
-          <Text style={[font.small, font.num, { flex: 1, color: colors.ink }]}>{fmtEntry(m)}</Text>
-          <Pressable onPress={() => state.removeMeasurement(d)} hitSlop={8} accessibilityLabel={`${formatShort(d)} ölçümünü sil`}>
+        <Row key={d} style={d === date ? { ...styles.item, ...styles.itemActive } : styles.item} gap={spacing.sm}>
+          <Pressable
+            style={{ flex: 1, flexDirection: 'row', gap: spacing.sm }}
+            onPress={() => setDate(d)}
+            accessibilityRole="button"
+            accessibilityLabel={`${formatShort(d)} ölçümünü düzenle`}
+          >
+            <Text style={[font.small, { width: 52 }]}>{formatShort(d)}</Text>
+            <Text style={[font.small, font.num, { flex: 1, color: colors.ink }]}>{fmtEntry(m)}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              confirmDelete(`${formatShort(d)} ölçümü (${fmtEntry(m)}) silinsin mi?`, () => state.removeMeasurement(d))
+            }
+            hitSlop={8}
+            accessibilityLabel={`${formatShort(d)} ölçümünü sil`}
+          >
             <TrashIcon size={15} color={colors.muted} />
           </Pressable>
         </Row>
@@ -172,5 +200,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   nav: { fontFamily: fonts.black, fontSize: 20, color: colors.ink, paddingHorizontal: 6 },
-  item: { paddingVertical: 6, alignItems: 'center' },
+  item: { paddingVertical: 6, paddingHorizontal: 6, alignItems: 'center' },
+  itemActive: { backgroundColor: colors.tint },
 });
