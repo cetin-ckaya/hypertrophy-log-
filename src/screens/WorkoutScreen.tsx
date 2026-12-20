@@ -43,6 +43,7 @@ import {
   lastPerformance,
   loggedSets,
   preacherThresholdHit,
+  setE1RM,
   personalRecords,
   sessionSetCount,
   sessionVolume,
@@ -99,6 +100,18 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
   const preacherHit =
     (state.extraSets?.[preacherKey] ?? 0) > 0 ? null : preacherThresholdHit(state.sessions, PREACHER_THRESHOLD);
   const prs = personalRecords(state.sessions);
+  // Önceki rekorlar (tamamlanmış seanslardan); seans içinde yeni rekoru göstermek için.
+  const prById = new Map(prs.map((p) => [p.exerciseId, p]));
+  const newRecord = (exerciseId: string, set: { weight: number; reps: number; done: boolean }) => {
+    const pr = prById.get(exerciseId);
+    if (!pr || !set.done || set.reps <= 0) return null;
+    if (isTimed(exerciseId))
+      return pr.bestSeconds !== undefined && set.reps > pr.bestSeconds ? `${set.reps} sn (önceki ${pr.bestSeconds} sn)` : null;
+    const e1 = setE1RM(set);
+    return pr.bestE1RM > 0 && e1 > pr.bestE1RM + 0.05
+      ? `tah. 1RM ${e1.toFixed(1).replace('.', ',')} kg (önceki ${pr.bestE1RM.toFixed(1).replace('.', ',')})`
+      : null;
+  };
 
   const subTabs = (
     <Segmented
@@ -223,6 +236,15 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                       </View>
                     ) : null}
                     {(() => {
+                      // Kart kapalıyken de görünsün: bu harekette rekor kıran ilk set.
+                      const i = ex.sets.findIndex((x) => newRecord(ex.exerciseId, x));
+                      return i >= 0 ? (
+                        <Text style={[styles.record, { marginLeft: 0 }]}>
+                          Yeni rekor · S{i + 1}: {newRecord(ex.exerciseId, ex.sets[i])}
+                        </Text>
+                      ) : null;
+                    })()}
+                    {(() => {
                       // Bu seansta Preacher 1. set eşiği yakalandıysa hemen hatırlat.
                       if (
                         active.dayId !== PREACHER_THRESHOLD.dayId ||
@@ -302,6 +324,10 @@ export const WorkoutScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                         {set.done && isSkipped(set) ? (
                           <Text style={styles.skipped}>Atlandı · ilerleme hesabına katılmaz</Text>
                         ) : null}
+                        {(() => {
+                          const rec = newRecord(ex.exerciseId, set);
+                          return rec ? <Text style={styles.record}>Yeni rekor · {rec}</Text> : null;
+                        })()}
                         </View>
                       ))}
 
@@ -630,6 +656,7 @@ const styles = StyleSheet.create({
   fillText: { fontFamily: fonts.extra, fontSize: 10.5, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.accentDeep },
   setNo: { fontFamily: fonts.bold, fontSize: 12, color: colors.muted },
   setRange: { fontFamily: fonts.medium, fontSize: 10, color: colors.muted, fontVariant: ['tabular-nums'] },
+  record: { fontFamily: fonts.extra, fontSize: 11, letterSpacing: 0.4, color: colors.accent, marginTop: 2, marginLeft: 38 },
   skipped: { fontFamily: fonts.bold, fontSize: 11, color: colors.accent, marginTop: 2, marginLeft: 38 },
   check: {
     width: 46,
