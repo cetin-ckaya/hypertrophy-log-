@@ -156,6 +156,33 @@ export const buildCheckin = (input: Input, today: string): string => {
   const week = input.sessions
     .filter((s) => s.completedAt && inRange(s.date, mon, fri))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.completedAt ?? 0) - (b.completedAt ?? 0)));
+  // Haftalık programda plana uyum: Pzt–Cum planlanan antrenman günleri, tamamlananlar ve kaçırılanlar.
+  const program = getProgram(input.programId);
+  if (program.schedule) {
+    const planned: { dayId: string; date: string; weekday: number }[] = [];
+    for (let i = 0; i < 5; i++) {
+      const date = addDays(mon, i);
+      const weekday = fromKey(date).getDay();
+      const day = program.days[program.schedule[weekday]];
+      if (day && day.kind === 'workout') planned.push({ dayId: day.id, date, weekday });
+    }
+    if (planned.length > 0) {
+      const doneIds = new Set(week.map((s) => s.dayId));
+      const done = planned.filter((p) => doneIds.has(p.dayId)).length;
+      // Henüz gelmemiş günler kaçırılmış sayılmaz.
+      const missed = planned.filter((p) => !doneIds.has(p.dayId) && p.date < today);
+      const short = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+      lines.push(
+        `Tamamlanan: ${done}/${planned.length}${
+          missed.length
+            ? ` · Kaçırılan: ${missed
+                .map((p) => `${program.days[p.dayId].name} (${short[p.weekday]})`)
+                .join(', ')}`
+            : ''
+        }`
+      );
+    }
+  }
   if (week.length === 0) lines.push('Bu hafta tamamlanan antrenman yok.');
   week.forEach((session) => {
     lines.push(`${dayById(session.dayId)?.name ?? session.dayId} – ${dm(session.date)}`);
@@ -192,7 +219,7 @@ export const buildCheckin = (input: Input, today: string): string => {
   // ---------- Uyarılar ----------
   lines.push('UYARILAR');
   const warnings: string[] = [];
-  const program = getProgram(input.programId);
+  // program yukarıda tanımlı (plan uyumu).
   const seen = new Set<string>();
   Object.values(program.days).forEach((day) => {
     if (day.kind !== 'workout') return;
