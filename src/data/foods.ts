@@ -21,6 +21,8 @@ export const DEFAULT_FOODS: Record<string, Food> = Object.fromEntries(
     f('banana', 'Muz', 'g', 89, 1.1, 22.8, 0.3),
     f('milk', 'Yarım yağlı süt', 'ml', 50, 3.4, 4.8, 1.8),
     f('peanut_butter', 'Fıstık ezmesi', 'g', 588, 25.0, 20.0, 50.0),
+    // USDA: kavrulmuş, tuzsuz yer fıstığı (100 g).
+    f('peanuts_unsalted', 'Yer fıstığı (tuzsuz)', 'g', 585, 24.4, 21.5, 49.7),
     f('chicken', 'Tavuk göğsü (çiğ)', 'g', 120, 22.5, 0, 2.6),
     f('chicken_cooked', 'Tavuk göğsü (pişmiş)', 'g', 165, 31.0, 0, 3.6),
     f('rice', 'Pirinç (kuru)', 'g', 360, 7.0, 79.0, 0.6),

@@ -871,7 +871,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'hipertrofi-store-v1',
-      version: 12,
+      version: 13,
       storage: createJSONStorage(() => AsyncStorage),
       /**
        * v3: öğün planı protein 165 g / yağ 72 g hedefine göre yeniden kuruldu,
@@ -1082,6 +1082,12 @@ export const useStore = create<Store>()(
           } else {
             state = { ...state, weightBackups: backups, correctedWeights: state.correctedWeights ?? {} };
           }
+        }
+        if (version < 13) {
+          // Yeni varsayılan besinler (ör. tuzsuz yer fıstığı) mevcut kuruluma eklenir;
+          // kullanıcının eklediği ya da düzenlediği besinler korunur.
+          const base = initialState();
+          state = { ...state, foods: { ...base.foods, ...(state.foods ?? {}) } };
         }
         return state as Store;
       },
