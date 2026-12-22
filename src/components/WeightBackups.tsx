@@ -1,9 +1,8 @@
 import React from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 
-import { Button, Card, DataRow } from './ui';
+import { Button, Card } from './ui';
 import { formatShort } from '../logic/date';
-import { formatKg } from '../logic/weight';
 import { useStore } from '../store/store';
 import { colors, font, spacing } from '../theme';
 
@@ -33,21 +32,12 @@ export const WeightBackups = () => {
         const dates = Object.keys(b.weights).sort((a, c) => (a < c ? 1 : -1));
         const changed = dates.filter((d) => weights[d] !== undefined && weights[d] !== b.weights[d]);
         return (
-          <View key={b.id} style={{ gap: spacing.xs ?? 4 }}>
+          <View key={b.id} style={{ gap: spacing.sm }}>
             <Text style={font.bodyStrong}>{b.label}</Text>
             <Text style={font.tiny}>
               {formatShort(b.createdAt.slice(0, 10))} tarihinde alındı · {dates.length} kayıt
               {b.restoredAt ? ` · ${formatShort(b.restoredAt.slice(0, 10))} tarihinde geri yüklendi` : ''}
             </Text>
-            {changed.slice(0, 5).map((d) => (
-              <DataRow
-                key={d}
-                label={formatShort(d)}
-                value={`${formatKg(b.weights[d])} → ${formatKg(weights[d])} kg`}
-                strong
-              />
-            ))}
-            {changed.length > 5 ? <Text style={font.tiny}>… ve {changed.length - 5} kayıt daha</Text> : null}
             {changed.length > 0 ? (
               <Button
                 title="Bu yedeğe geri dön"

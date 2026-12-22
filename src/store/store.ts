@@ -1068,7 +1068,7 @@ export const useStore = create<Store>()(
           }
         }
         if (version < 12) {
-          // Sweatshirt düzeltmesi: 21 Ara 2026 dahil öncesindeki tartılardan 0,70 kg düş.
+          // Sweatshirt düzeltmesi: o ana kadar kayıtlı tüm tartılardan 0,70 kg düş.
           // Önce yedek alınır; bir kez uygulanır (aynı kimlikli yedek varsa atlanır).
           const backups = state.weightBackups ?? [];
           if (!backups.some((b) => b.id === SWEATSHIRT.id) && Object.keys(state.weights ?? {}).length > 0) {

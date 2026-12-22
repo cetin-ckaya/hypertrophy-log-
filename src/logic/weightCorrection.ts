@@ -18,10 +18,13 @@ export type WeightBackup = {
 
 export type WeightCorrection = { delta: number; note: string };
 
-/** 21 Aralık 2026 dahil ve öncesi: 700 g'lık sweatshirt ile tartıldı. */
+/**
+ * Bu düzeltmenin uygulandığı ana kadarki tüm tartılar 700 g'lık sweatshirt ile
+ * alındı; düzeltme anında kayıtlı olan bütün kayıtlardan 0,70 kg düşülür.
+ * Sonradan girilen kayıtlar (sweatshirt'süz) etkilenmez.
+ */
 export const SWEATSHIRT = {
-  id: 'sweatshirt-2026-12-21',
-  until: '2026-12-21',
+  id: 'sweatshirt-2026-12',
   delta: -0.7,
   note: 'Sweatshirt düzeltmesi (−0,70 kg) uygulandı.',
   label: 'Sweatshirt düzeltmesi öncesi',
@@ -41,7 +44,7 @@ export const applySweatshirtCorrection = (
   const next: Record<string, number> = { ...weights };
   const corrected: Record<string, WeightCorrection> = {};
   for (const [date, kg] of Object.entries(weights)) {
-    if (date <= SWEATSHIRT.until && typeof kg === 'number') {
+    if (typeof kg === 'number') {
       next[date] = round2(kg + SWEATSHIRT.delta);
       corrected[date] = { delta: SWEATSHIRT.delta, note: SWEATSHIRT.note };
     }
