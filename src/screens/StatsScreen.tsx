@@ -147,6 +147,9 @@ export const StatsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                     <Text style={font.bodyStrong}>
                       {formatRelative(e.date)} · {formatShort(e.date)} kilosunu düzelt
                     </Text>
+                    {state.correctedWeights?.[e.date] ? (
+                      <Text style={font.tiny}>{state.correctedWeights[e.date].note}</Text>
+                    ) : null}
                     <NumberStepper
                       value={editValue}
                       onChange={setEditValue}
@@ -190,6 +193,11 @@ export const StatsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
                     accessibilityLabel={`${formatShort(e.date)} kilosunu düzelt`}
                   >
                     <DataRow label={`${formatRelative(e.date)} · düzelt ›`} value={`${formatKg(e.weight)} kg`} strong />
+                    {state.correctedWeights?.[e.date] ? (
+                      <Text style={[font.tiny, { marginTop: -4, marginBottom: 4 }]}>
+                        {state.correctedWeights[e.date].note}
+                      </Text>
+                    ) : null}
                   </Pressable>
                 )
               )}
