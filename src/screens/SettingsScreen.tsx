@@ -20,6 +20,7 @@ import {
 import { ChevronLeftIcon } from '../components/icons';
 import { ProgramEditorScreen } from './ProgramEditorScreen';
 import { ReminderSettings } from '../components/ReminderSettings';
+import { WeightBackups } from '../components/WeightBackups';
 import { allPrograms, isCustomProgram, isEditedBuiltIn } from '../data/program';
 import { todayKey } from '../logic/date';
 import { ACTIVITIES, GOALS, SEXES, activityOf, computeTargets, goalOf } from '../logic/energy';
@@ -378,6 +379,7 @@ export const SettingsScreen = ({ go }: { go: (tab: TabKey) => void }) => {
       </Card>
 
       <SectionTitle>Yedekleme</SectionTitle>
+      <WeightBackups />
       <Card>
         <Text style={font.small}>
           Tüm veriler cihazında saklanır. Düzenli olarak JSON yedeği almanı öneririm.

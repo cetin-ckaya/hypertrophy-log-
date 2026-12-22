@@ -15,6 +15,12 @@ import {
   syncExtraSets,
 } from '../data/program';
 import { SEED_ARM, SEED_MEASUREMENTS, SEED_SESSIONS, SEED_WEIGHTS } from '../data/seed';
+import {
+  SWEATSHIRT,
+  WeightBackup,
+  WeightCorrection,
+  applySweatshirtCorrection,
+} from '../logic/weightCorrection';
 import { addDays, daysBetween, lastSunday, todayKey } from '../logic/date';
 import {
   buildDayMeals,
@@ -119,6 +125,10 @@ type State = {
   dismissedReminders: Record<string, string>;
   /** Bildirim kodu üretilirken kullanılan hatırlatıcı ayarları (değişti mi diye). */
   pushSnapshot: string | null;
+  /** Toplu kilo düzeltmelerinden önce alınan yedekler. */
+  weightBackups: WeightBackup[];
+  /** Toplu düzeltmeyle değişen kilo kayıtları: tarih → düzeltme notu. */
+  correctedWeights: Record<string, WeightCorrection>;
 };
 
 type Actions = {
@@ -172,6 +182,8 @@ type Actions = {
   dismissReminder: (key: string, date: string) => void;
   setPushSnapshot: (snapshot: string | null) => void;
   removeWeight: (date: string) => void;
+  /** Yedekteki tarihlerin değerlerini geri koyar (sonradan girilen kayıtlar korunur). */
+  restoreWeightBackup: (id: string) => void;
   checkAdjustment: () => void;
   applyAdjustment: () => void;
   rejectAdjustment: () => void;
@@ -210,6 +222,8 @@ const initialState = (): State => ({
   extraSets: {},
   dismissedReminders: {},
   pushSnapshot: null,
+  weightBackups: [],
+  correctedWeights: {},
 });
 
 /**
@@ -652,14 +666,36 @@ export const useStore = create<Store>()(
       dismissReminder: (key, date) =>
         set((s) => ({ dismissedReminders: { ...s.dismissedReminders, [key]: date } })),
 
+      // Elle girilen/düzeltilen değer artık toplu düzeltmenin sonucu değildir: notu kaldır.
       logWeight: (date, kg) =>
-        set((s) => ({ weights: { ...s.weights, [date]: Math.round(kg * 100) / 100 } })),
+        set((s) => {
+          const correctedWeights = { ...(s.correctedWeights ?? {}) };
+          delete correctedWeights[date];
+          return { weights: { ...s.weights, [date]: Math.round(kg * 100) / 100 }, correctedWeights };
+        }),
 
       removeWeight: (date) =>
         set((s) => {
           const weights = { ...s.weights };
           delete weights[date];
-          return { weights };
+          const correctedWeights = { ...(s.correctedWeights ?? {}) };
+          delete correctedWeights[date];
+          return { weights, correctedWeights };
+        }),
+
+      restoreWeightBackup: (id) =>
+        set((s) => {
+          const backup = (s.weightBackups ?? []).find((b) => b.id === id);
+          if (!backup) return s;
+          const correctedWeights = { ...(s.correctedWeights ?? {}) };
+          Object.keys(backup.weights).forEach((d) => delete correctedWeights[d]);
+          return {
+            weights: { ...s.weights, ...backup.weights },
+            correctedWeights,
+            weightBackups: s.weightBackups.map((b) =>
+              b.id === id ? { ...b, restoredAt: new Date().toISOString() } : b
+            ),
+          };
         }),
 
       /**
@@ -779,6 +815,8 @@ export const useStore = create<Store>()(
             weights: s.weights,
             adjustments: s.adjustments,
             measurements: s.measurements,
+            weightBackups: s.weightBackups,
+            correctedWeights: s.correctedWeights,
             extraSets: s.extraSets,
           },
         };
@@ -813,6 +851,8 @@ export const useStore = create<Store>()(
             pendingAdjustment: null,
             activeSession: null,
             measurements: data.measurements ?? measurementsFromArm(data.armMeasurements ?? {}),
+            weightBackups: Array.isArray(data.weightBackups) ? data.weightBackups : [],
+            correctedWeights: data.correctedWeights ?? {},
             extraSets: data.extraSets ?? {},
           });
           syncCustomContent(data.customPrograms ?? {}, data.customExercises ?? {});
@@ -831,7 +871,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'hipertrofi-store-v1',
-      version: 11,
+      version: 12,
       storage: createJSONStorage(() => AsyncStorage),
       /**
        * v3: öğün planı protein 165 g / yağ 72 g hedefine göre yeniden kuruldu,
@@ -1014,7 +1054,7 @@ export const useStore = create<Store>()(
             (state.adjustments ?? []).length === 0;
           if (untouched) {
             const base = initialState();
-            return {
+            state = {
               ...state,
               plan: base.plan,
               macroTargets: base.macroTargets,
@@ -1024,7 +1064,23 @@ export const useStore = create<Store>()(
                 ...base.settings,
                 ...(state.settings ?? {}),
               },
-            } as Store;
+            };
+          }
+        }
+        if (version < 12) {
+          // Sweatshirt düzeltmesi: 21 Ara 2026 dahil öncesindeki tartılardan 0,70 kg düş.
+          // Önce yedek alınır; bir kez uygulanır (aynı kimlikli yedek varsa atlanır).
+          const backups = state.weightBackups ?? [];
+          if (!backups.some((b) => b.id === SWEATSHIRT.id) && Object.keys(state.weights ?? {}).length > 0) {
+            const r = applySweatshirtCorrection(state.weights ?? {});
+            state = {
+              ...state,
+              weights: r.weights,
+              correctedWeights: { ...(state.correctedWeights ?? {}), ...r.corrected },
+              weightBackups: [...backups, r.backup],
+            };
+          } else {
+            state = { ...state, weightBackups: backups, correctedWeights: state.correctedWeights ?? {} };
           }
         }
         return state as Store;
