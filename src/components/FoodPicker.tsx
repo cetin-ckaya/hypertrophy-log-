@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Food } from '../types';
 import { colors, font, rules, spacing } from '../theme';
 import { Field } from './ui';
+import { matches } from '../logic/search';
 
 export const FoodPicker = ({
   foods,
@@ -19,7 +20,7 @@ export const FoodPicker = ({
     () =>
       Object.values(foods)
         .filter((f) => !exclude.includes(f.id))
-        .filter((f) => f.name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')))
+        .filter((f) => matches(f.name, query))
         .sort((a, b) => a.name.localeCompare(b.name, 'tr')),
     [foods, exclude, query]
   );
