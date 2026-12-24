@@ -15,6 +15,7 @@ import {
   Tag,
 } from '../components/ui';
 import { GROUP_NAMES, WEEKDAY_SHORT, allExercises, allPrograms, isBuiltIn, rangeLabel } from '../data/program';
+import { matches } from '../logic/search';
 import { useStore } from '../store/store';
 import { colors, font, fonts, rules, spacing } from '../theme';
 import { Exercise, MuscleGroup, PlannedExercise, Program, TrainingDay } from '../types';
@@ -590,7 +591,7 @@ const ExercisePicker = ({
     () =>
       Object.values(allExercises())
         .filter((e) => !exclude.includes(e.id))
-        .filter((e) => e.name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')))
+        .filter((e) => matches(e.name, query))
         .sort((a, b) => a.name.localeCompare(b.name, 'tr')),
     [exclude, query]
   );
