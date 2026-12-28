@@ -46,6 +46,19 @@ export const NutritionScreen = () => {
   const shown = mode === 'day' ? eaten : planTotal;
   const meals = mode === 'day' ? log.meals : state.plan;
   const foods = Object.values(state.foods).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+  // Son 30 günde "yedim" işaretlenen öğünlerdeki besinlerin kullanım sayısı (besin seçicide sık kullanılanlar).
+  const foodUsage = useMemo(() => {
+    const from = addDays(todayKey(), -30);
+    const count: Record<string, number> = {};
+    Object.values(state.dayLogs).forEach((l) => {
+      if (l.date < from) return;
+      l.meals.forEach((m) => {
+        if (!m.eaten) return;
+        m.items.forEach((i) => (count[i.foodId] = (count[i.foodId] ?? 0) + 1));
+      });
+    });
+    return count;
+  }, [state.dayLogs]);
 
   return (
     <Screen
@@ -208,6 +221,7 @@ export const NutritionScreen = () => {
                   <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
                     <FoodPicker
                       foods={state.foods}
+                      usage={foodUsage}
                       exclude={meal.items.map((i) => i.foodId)}
                       onPick={(f: Food) => {
                         if (mode === 'day') state.addDayItem(date, meal.id, f.id, 100);
