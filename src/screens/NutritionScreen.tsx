@@ -47,6 +47,15 @@ export const NutritionScreen = () => {
   const meals = mode === 'day' ? log.meals : state.plan;
   const foods = Object.values(state.foods).sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   // Son 30 günde "yedim" işaretlenen öğünlerdeki besinlerin kullanım sayısı (besin seçicide sık kullanılanlar).
+  // Her besin için en son kullanılan miktar (gün kayıtları, en yeni tarih önce; yoksa plan).
+  const lastAmount = useMemo(() => {
+    const out: Record<string, number> = {};
+    state.plan.forEach((m) => m.items.forEach((i) => (out[i.foodId] = i.amount)));
+    Object.values(state.dayLogs)
+      .sort((a, b) => (a.date < b.date ? -1 : 1))
+      .forEach((l) => l.meals.forEach((m) => m.items.forEach((i) => i.amount > 0 && (out[i.foodId] = i.amount))));
+    return out;
+  }, [state.dayLogs, state.plan]);
   const foodUsage = useMemo(() => {
     const from = addDays(todayKey(), -30);
     const count: Record<string, number> = {};
@@ -224,8 +233,10 @@ export const NutritionScreen = () => {
                       usage={foodUsage}
                       exclude={meal.items.map((i) => i.foodId)}
                       onPick={(f: Food) => {
-                        if (mode === 'day') state.addDayItem(date, meal.id, f.id, 100);
-                        else state.addPlanItem(meal.id, f.id, 100);
+                        // Son kullanılan miktarla ekle (ör. fıstık 30 g); hiç kullanılmadıysa 100.
+                        const amount = lastAmount[f.id] ?? 100;
+                        if (mode === 'day') state.addDayItem(date, meal.id, f.id, amount);
+                        else state.addPlanItem(meal.id, f.id, amount);
                         setPickerFor(null);
                       }}
                     />
