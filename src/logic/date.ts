@@ -24,9 +24,11 @@ export const daysBetween = (a: string, b: string): number =>
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 
+/** "14 Kas"; içinde bulunulan yıl değilse kısaltılmış yılla: "14 Kas '26". */
 export const formatShort = (key: string): string => {
   const d = fromKey(key);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  const base = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === new Date().getFullYear() ? base : `${base} '${String(d.getFullYear()).slice(-2)}`;
 };
 
 export const formatLong = (key: string): string => {
