@@ -40,6 +40,9 @@ export const checkinWeek = (today: string) => {
 export const rangeLabel = (mon: string, fri: string) => {
   const a = fromKey(mon);
   const b = fromKey(fri);
+  if (a.getFullYear() !== b.getFullYear())
+    // Yıl sınırını geçen hafta: "28 Ara 2026 – 1 Oca 2027"
+    return `${dm(mon)} ${a.getFullYear()} – ${dm(fri)} ${b.getFullYear()}`;
   return a.getMonth() === b.getMonth()
     ? `${a.getDate()}–${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`
     : `${dm(mon)} – ${dm(fri)} ${b.getFullYear()}`;
